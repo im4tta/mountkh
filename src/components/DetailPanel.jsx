@@ -37,6 +37,31 @@ export default function DetailPanel({
   mountain, open, onClose, isFav, onToggleFav,
   t, lang, theme, onShowOnMap, onShowSummit, onToast,
 }) {
+  // Drag the header down to dismiss the bottom sheet (phones only).
+  const startSheetDrag = (e) => {
+    if (!isSheet) return;
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    dragRef.current = { y: e.clientY, lastY: e.clientY, lastT: performance.now(), v: 0 };
+    setDragging(true);
+  };
+  const moveSheetDrag = (e) => {
+    const d = dragRef.current;
+    if (!d) return;
+    const now = performance.now();
+    d.v = ((e.clientY - d.lastY) / Math.max(1, now - d.lastT)) * 1000;
+    d.lastY = e.clientY; d.lastT = now;
+    setDragY(Math.max(0, e.clientY - d.y));
+  };
+  const endSheetDrag = () => {
+    const d = dragRef.current;
+    if (!d) return;
+    dragRef.current = null;
+    const dismiss = dragY > 110 || d.v > 700;
+    setDragging(false);
+    setDragY(0);
+    if (dismiss) onClose();
+  };
+
   const meta = FCODE_META[mountain?.fcode] || FCODE_META.PT;
   const country = COUNTRY_META[mountain?.country] || COUNTRY_META.KH;
   const elev = elevationOf(mountain);
@@ -44,6 +69,16 @@ export default function DetailPanel({
   const [verify, setVerify] = useState({ text: t('loadingMap'), state: 'loading' });
   const [exportOpen, setExportOpen] = useState(false);
   const mapRef = useRef(null);
+  const [dragY, setDragY] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const dragRef = useRef(null);
+  const [isSheet, setIsSheet] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 1023px)').matches);
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 1023px)');
+    const on = () => setIsSheet(mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
 
   useEffect(() => {
     if (!open || !mountain) return;
@@ -111,16 +146,23 @@ export default function DetailPanel({
     <>
       {open && <div className="fixed inset-0 z-[1000] bg-[#1d2a23]/50 backdrop-blur-[2px] animate-pop-in" onClick={onClose} />}
       <aside
+        style={isSheet ? { transform: dragY ? `translateY(${dragY}px)` : undefined, transition: dragging ? 'none' : 'translate 300ms ease-out, transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1)' } : undefined}
         role="dialog"
         aria-modal="true"
         aria-label={mountain._name}
         className={`fixed z-[1001] flex flex-col overflow-hidden border-[var(--rule)] bg-[var(--card)] shadow-[var(--shadow-lift)]
           inset-x-0 bottom-0 max-h-[92dvh] rounded-t-2xl border-t pb-[env(safe-area-inset-bottom)]
           lg:inset-y-0 lg:left-auto lg:right-0 lg:max-h-none lg:w-[480px] lg:rounded-none lg:border-l lg:border-t-0
-          transition-transform duration-300 ease-out
           ${open ? 'translate-y-0 lg:translate-x-0' : 'pointer-events-none translate-y-full lg:translate-y-0 lg:translate-x-full'}`}
       >
-        <div className="relative flex shrink-0 items-center justify-between border-b border-[var(--rule)] px-5 py-3">
+        <div
+          className="relative flex shrink-0 items-center justify-between border-b border-[var(--rule)] px-5 py-3 lg:cursor-default"
+          style={{ touchAction: isSheet ? 'none' : undefined }}
+          onPointerDown={startSheetDrag}
+          onPointerMove={moveSheetDrag}
+          onPointerUp={endSheetDrag}
+          onPointerCancel={endSheetDrag}
+        >
           <span className="absolute left-1/2 top-1.5 h-1 w-10 -translate-x-1/2 rounded-full bg-[var(--rule-strong)] lg:hidden" aria-hidden="true" />
           <span className="eyebrow">Field note · {mountain.id}</span>
           <button onClick={onClose} className="icon-btn" aria-label={t('close')}><X className="h-4 w-4" /></button>

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Menu, Map as MapIcon, List, Search, Moon, Sun, Shuffle, SlidersHorizontal, X, Home, MapPin, Heart, LayoutGrid, LocateFixed, Loader2 } from 'lucide-react';
+import { m } from 'motion/react';
 import MountainGlyph from './MountainGlyph';
 
 const TABS = [
@@ -164,7 +165,10 @@ export default function Header({
         ['saved', t('navSaved'), <Heart className="h-[22px] w-[22px]" />, view === 'list' && activeTab === 'favorites', () => { onTabChange('favorites'); onViewChange('list'); }],
       ].map(([key, label, icon, active, go]) => (
         <button key={key} onClick={go} aria-current={active ? 'page' : undefined} className="tabbar-item">
-          <span className="ic">{icon}</span>
+          <span className="ic">
+            {active && <m.span layoutId="tabbar-pill" className="tabbar-pill" transition={{ type: 'spring', stiffness: 520, damping: 36 }} />}
+            <span className="ic-glyph">{icon}</span>
+          </span>
           <span className="tabbar-label">{label}</span>
         </button>
       ))}

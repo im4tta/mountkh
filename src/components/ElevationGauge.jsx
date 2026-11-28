@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import { MAX_ELEVATION } from '../lib/utils';
+import { useCountUp } from '../lib/useCountUp';
 
 // Semicircle gauge: elevation relative to the highest peak in the dataset.
 export default function ElevationGauge({ elev, t }) {
   const [shown, setShown] = useState(false);
+  const counted = useCountUp(elev || 0, 0.9);
   useEffect(() => {
     setShown(false);
     const id = requestAnimationFrame(() => requestAnimationFrame(() => setShown(true)));
@@ -39,7 +41,7 @@ export default function ElevationGauge({ elev, t }) {
         </svg>
         <div className="absolute inset-x-0 bottom-[10%] text-center">
           <div className="flex items-baseline justify-center gap-1">
-            <span className="serif text-[44px] font-bold leading-none text-[var(--ink)]">{elev ? elev.toLocaleString() : '—'}</span>
+            <span className="serif text-[44px] font-bold leading-none text-[var(--ink)]">{elev ? Math.round(counted).toLocaleString() : '—'}</span>
             {elev ? <span className="serif text-lg italic text-[var(--muted)]">m</span> : null}
           </div>
           {elev ? <div className="mt-1 text-[10px] text-[var(--muted)]">{Math.round(pct)}% {t('elevOfMax')}</div> : null}
