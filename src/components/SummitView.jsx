@@ -5,9 +5,11 @@ import { Water } from 'three/examples/jsm/objects/Water.js';
 import { createSky, phaseLabel, moonPhaseName, dirFromAzAlt } from '../lib/skyDome';
 import { decodePng, canDecodePng } from '../lib/pngDecode';
 import { StereoEffect } from 'three/examples/jsm/effects/StereoEffect.js';
-import { Compass, Loader2, RotateCcw, X, Play, Pause, Mountain, Footprints, Sun, Moon, Sunrise, Sunset, MoveVertical, Radio, Smartphone, Glasses, LocateFixed } from 'lucide-react';
+import { Compass, Loader2, RotateCcw, X, Play, Pause, Mountain, Footprints, Sun, Moon, Sunrise, Sunset, MoveVertical, Radio, Smartphone, Glasses, LocateFixed, Film } from 'lucide-react';
 import { createOrientationTracker, requestWakeLock } from '../lib/orientation';
 import SummitTargetCard from './SummitTargetCard';
+import GifSheet from './GifSheet';
+import { encodeGif, drawCaption } from '../lib/gifRecorder';
 import { elevationOf, haversine } from '../lib/utils';
 
 const ZOOM = 12;
@@ -201,6 +203,8 @@ export default function SummitView({ mountain, mountains = [], onJump, onClose, 
   const rendererRef = useRef(null);
   const hudRef = useRef(null);
   const infoBuilderRef = useRef(null);
+  const recRef = useRef(null);
+  const gifDoneRef = useRef(null);
   const [status, setStatus] = useState('loading');
   const [auto, setAuto] = useState(false);
   const [walking, setWalking] = useState(false);
@@ -222,6 +226,7 @@ export default function SummitView({ mountain, mountains = [], onJump, onClose, 
   const [pinned, setPinned] = useState(null);
   const [note, setNote] = useState('');
   const [locating, setLocating] = useState(false);
+  const [gif, setGif] = useState(null);
 
   useEffect(() => {
     if (!mountain || !mountRef.current) return;
@@ -482,6 +487,7 @@ export default function SummitView({ mountain, mountains = [], onJump, onClose, 
           stateRef.current.fov = Math.max(30, Math.min(95, fov));
         };
         const down = (e) => {
+          if (recRef.current) return;
           pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
           renderer.domElement.setPointerCapture?.(e.pointerId);
           if (pointers.size === 2) {
@@ -595,6 +601,21 @@ export default function SummitView({ mountain, mountains = [], onJump, onClose, 
           }
         };
         refreshSun();
+        // ---- 360 GIF capture: one frame per loop pass, camera stepped deterministically
+        const cap = document.createElement('canvas');
+        const capCtx = cap.getContext('2d', { willReadFrequently: true });
+        const captionName = mountain._name || '';
+        const captionElev = Math.round(elevationOf(mountain) || demElev);
+        const captureFrame = (rec) => {
+          const src = renderer.domElement;
+          const w = src.height > src.width ? 320 : 440;
+          const h = Math.round((w * src.height) / src.width / 2) * 2;
+          if (cap.width !== w || cap.height !== h) { cap.width = w; cap.height = h; }
+          capCtx.drawImage(src, 0, 0, w, h);
+          drawCaption(capCtx, w, h, captionName, captionElev);
+          rec.w = w; rec.h = h;
+          return capCtx.getImageData(0, 0, w, h).data;
+        };
         const aim = { candId: null, since: 0, lockedId: null, missAt: 0, losCheck: 0 };
         const qInv = new THREE.Quaternion();
         const toVec = new THREE.Vector3();
@@ -603,7 +624,9 @@ export default function SummitView({ mountain, mountains = [], onJump, onClose, 
           const dt = Math.min((now - last) / 1000, 0.1);
           last = now;
           const sref = stateRef.current;
-          if (sref.gyroOn && sref.gyro) {
+          const rec = recRef.current;
+          if (rec && !rec.armed) { rec.startYaw = view.yaw; sref.yaw = view.yaw; rec.armed = true; }
+          if (sref.gyroOn && sref.gyro && !rec) {
             const g = sref.gyro;
             if (!g.absolute && sref.gyroBase == null) sref.gyroBase = sref.yaw - g.yaw;
             const want = g.yaw + (g.absolute ? 0 : sref.gyroBase) + sref.yawOffset;
@@ -640,8 +663,10 @@ export default function SummitView({ mountain, mountains = [], onJump, onClose, 
 
           // Ease view angles and zoom toward their targets for smooth motion.
           const ease = 1 - Math.exp(-dt * (stateRef.current.gyroOn ? 40 : 14));
-          view.yaw += (stateRef.current.yaw - view.yaw) * ease;
-          view.pitch += (stateRef.current.pitch - view.pitch) * ease;
+          if (rec) { view.yaw = stateRef.current.yaw; view.pitch = stateRef.current.pitch; } else {
+            view.yaw += (stateRef.current.yaw - view.yaw) * ease;
+            view.pitch += (stateRef.current.pitch - view.pitch) * ease;
+          }
           if (Math.abs(stateRef.current.fov - camera.fov) > 0.01) {
             camera.fov += (stateRef.current.fov - camera.fov) * ease;
             camera.updateProjectionMatrix();
@@ -649,6 +674,16 @@ export default function SummitView({ mountain, mountains = [], onJump, onClose, 
           camera.rotation.set(-view.pitch * Math.PI / 180, view.yaw * Math.PI / 180, 0, 'YXZ');
           skyDome.followCamera(camera);
           if (stateRef.current.vr) stereo.render(scene, camera); else renderer.render(scene, camera);
+
+          if (rec && rec.armed) {
+            rec.frames.push(captureFrame(rec));
+            const n = rec.frames.length;
+            if (n >= rec.total) { recRef.current = null; gifDoneRef.current?.(rec); }
+            else {
+              stateRef.current.yaw = rec.startYaw - (n / rec.total) * 360; // clockwise turn, seamless loop
+              setGif((g) => (g && g.phase === 'recording' ? { ...g, n } : g));
+            }
+          }
 
           // ---- Point-and-identify: which peak is closest to the view centre?
           // Tall, narrow target zone: aiming anywhere along a peak's slope counts, sideways must be closer.
@@ -845,6 +880,30 @@ export default function SummitView({ mountain, mountains = [], onJump, onClose, 
     if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
     try { screen.orientation?.unlock?.(); } catch { /* ignore */ }
   }, []);
+  gifDoneRef.current = async (rec) => {
+    setGif({ phase: 'encoding', n: 0, total: rec.frames.length });
+    try {
+      const blob = await encodeGif(rec.frames, {
+        width: rec.w, height: rec.h, fps: 10,
+        onProgress: (n) => setGif((g) => (g && g.phase === 'encoding' ? { ...g, n } : g)),
+      });
+      setGif({ phase: 'done', url: URL.createObjectURL(blob), blob, size: blob.size });
+    } catch (err) {
+      console.error('GIF failed', err);
+      setGif({ phase: 'error' });
+    }
+  };
+  const startGif = () => {
+    if (recRef.current || gif) return;
+    const sref = stateRef.current;
+    sref.auto = false; setAuto(false);
+    walkRef.current = null; setWalking(false);
+    setPanel(null);
+    recRef.current = { frames: [], total: 40, armed: false, startYaw: 0 };
+    setGif({ phase: 'recording', n: 0, total: 40 });
+  };
+  const cancelGif = () => { recRef.current = null; setGif(null); };
+  const closeGif = () => setGif(null);
   const shown = pinned || target;
   const dockBtn = (on) => `grid h-11 w-11 place-items-center rounded-full transition-colors ${on ? 'bg-[#7ea6ff] text-[#0a1230]' : 'bg-white/10 hover:bg-white/20'}`;
   const eyeM = eyeFromSlider(eyeSlider);
@@ -901,6 +960,7 @@ export default function SummitView({ mountain, mountains = [], onJump, onClose, 
             <button onClick={toggleAuto} className={`grid h-11 w-11 place-items-center rounded-full ${glass} hover:bg-white/10`} title={t('summitAuto')} aria-label={t('summitAuto')} aria-pressed={auto}>
               {auto ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
             </button>
+            <button onClick={startGif} disabled={!!gif || status !== 'ready'} className={`grid h-11 w-11 place-items-center rounded-full ${glass} hover:bg-white/10 disabled:opacity-40`} title={t('gifRecord')} aria-label={t('gifRecord')}><Film className="h-4 w-4" /></button>
             <button onClick={reset} className={`grid h-11 w-11 place-items-center rounded-full ${glass} hover:bg-white/10`} title={t('summitReset')} aria-label={t('summitReset')}><RotateCcw className="h-4 w-4" /></button>
           </div>
         </div>
@@ -928,7 +988,7 @@ export default function SummitView({ mountain, mountains = [], onJump, onClose, 
           </div>
         )}
 
-        <div className={`pointer-events-auto absolute right-3 top-[38%] flex -translate-y-1/2 flex-col items-center gap-2 rounded-full px-2 py-3 sm:right-6 ${glass}`}>
+        <div className={`pointer-events-auto absolute right-3 top-[calc(max(0.75rem,env(safe-area-inset-top))+14.25rem)] flex flex-col items-center gap-2 rounded-full px-2 py-3 sm:right-6 ${glass}`}>
           <MoveVertical className="h-4 w-4 text-white/70" />
           <input
             type="range" min="0" max="1" step="0.001"
@@ -940,7 +1000,7 @@ export default function SummitView({ mountain, mountains = [], onJump, onClose, 
           <span className="w-12 text-center text-[10px] font-bold tabular-nums">{eyeLabel}</span>
         </div>
 
-        <div className="pointer-events-none absolute inset-x-3 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-20 flex flex-col items-center gap-2 sm:inset-x-6">
+        <div className="pointer-events-none absolute bottom-[calc(5.75rem+env(safe-area-inset-bottom))] left-3 right-[4.75rem] z-20 flex flex-col items-center gap-2 sm:left-6 sm:right-6">
           {note && <div className="pointer-events-auto max-w-[440px] rounded-xl border border-white/20 bg-black/65 px-3 py-2 text-center text-[12px] leading-snug backdrop-blur-md animate-pop-in" role="status">{note}</div>}
           {shown
             ? <SummitTargetCard info={shown} t={t} lang={lang} onClose={pinned ? () => setPinned(null) : null}
@@ -964,6 +1024,8 @@ export default function SummitView({ mountain, mountains = [], onJump, onClose, 
         <div ref={labelsRef} className="pointer-events-none absolute inset-0 overflow-hidden" />
 
       </div>
+
+      <GifSheet gif={gif} fileName={`mountkh-${mountain?.id ?? 'view'}-360.gif`} title={mountain?._name} onCancel={cancelGif} onClose={closeGif} t={t} />
 
       <div ref={hudRef} className="pointer-events-none absolute inset-0">
         {vr ? (

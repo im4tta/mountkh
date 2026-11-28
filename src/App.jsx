@@ -8,6 +8,7 @@ import ListView from './components/ListView';
 import MapView from './components/MapView';
 import ProvincesView from './components/ProvincesView';
 import ErrorBoundary from './components/ErrorBoundary';
+import { m } from 'motion/react';
 
 const TerrainView = lazy(() => import('./components/TerrainView'));
 const SummitView = lazy(() => import('./components/SummitView'));
@@ -245,6 +246,7 @@ export default function App() {
 
       <main className="app-main relative min-h-0 flex-1">
         <ErrorBoundary resetKey={`${view}-${provider}`}>
+          <m.div key={view} className="h-full" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22, ease: [0.2, 0.8, 0.2, 1] }}>
         {view === 'list' ? (
           <ListView
             mountains={filtered} featured={featured} skin={homeSkin}
@@ -273,6 +275,7 @@ export default function App() {
             />
           </Suspense>
         )}
+          </m.div>
         </ErrorBoundary>
       </main>
 

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { m } from 'motion/react';
 import { provinceLabel, formatNumber } from '../lib/provinces';
 import { elevationOf } from '../lib/utils';
 
@@ -107,10 +108,16 @@ export default function ProvincesView({ mountains, lang, t, activeProvince, onPi
         </div>
 
         <ul className="mt-6 grid grid-cols-3 gap-x-1 gap-y-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6">
-          {sorted.map((p) => {
+          {sorted.map((p, i) => {
             const active = activeProvince === p.name;
             return (
-              <li key={p.name}>
+              <m.li
+                key={p.name}
+                layout="position"
+                initial={{ opacity: 0, scale: 0.85 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ default: { type: 'spring', stiffness: 420, damping: 30 }, layout: { type: 'spring', stiffness: 360, damping: 34 }, opacity: { duration: 0.25, delay: Math.min(i, 18) * 0.025 }, scale: { type: 'spring', stiffness: 420, damping: 30, delay: Math.min(i, 18) * 0.025 } }}
+              >
                 <button
                   onClick={() => onPick(p.name)}
                   className={`province-tile w-full ${active ? 'bg-[var(--forest-soft)]' : ''}`}
@@ -122,7 +129,7 @@ export default function ProvincesView({ mountains, lang, t, activeProvince, onPi
                     {sort === 'highest' ? `${formatNumber(p.max, lang)} m` : formatNumber(p.count, lang)}
                   </span>
                 </button>
-              </li>
+              </m.li>
             );
           })}
         </ul>

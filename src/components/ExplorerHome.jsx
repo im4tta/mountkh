@@ -2,6 +2,7 @@ import { Search, Sparkles, Flame, Map as MapIcon } from 'lucide-react';
 import Register from './Register';
 import MountainGlyph from './MountainGlyph';
 import { elevationOf } from '../lib/utils';
+import { useCountUp } from '../lib/useCountUp';
 
 const CHIPS = [
   ['all', '✨ ', 'tabAll'],
@@ -10,13 +11,18 @@ const CHIPS = [
   ['favorites', '♥ ', 'tabFavorites'],
 ];
 
+function StatValue({ value, suffix = '' }) {
+  const v = useCountUp(value);
+  return <>{Math.round(v).toLocaleString()}{suffix}</>;
+}
+
 function Stats({ total, highest, withElev, t }) {
   return (
     <div className="mx-auto grid max-w-[1400px] grid-cols-3 gap-2 px-4 pb-6 sm:gap-3 sm:px-8">
       {[
-        { icon: MountainGlyph, value: total.toLocaleString(), label: t('statTotal'), tone: 'forest' },
-        { icon: Flame, value: `${highest.toLocaleString()} m`, label: t('statHighest'), tone: 'coral' },
-        { icon: MapIcon, value: withElev.toLocaleString(), label: t('statWithElev'), tone: 'sky' },
+        { icon: MountainGlyph, value: <StatValue value={total} />, label: t('statTotal'), tone: 'forest' },
+        { icon: Flame, value: <StatValue value={highest} suffix=" m" />, label: t('statHighest'), tone: 'coral' },
+        { icon: MapIcon, value: <StatValue value={withElev} />, label: t('statWithElev'), tone: 'sky' },
       ].map(({ icon: Icon, value, label, tone }) => (
         <div key={label} className="explorer-stat">
           <span className={`explorer-stat-icon ${tone}`}><Icon className="h-5 w-5" /></span>
