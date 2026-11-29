@@ -12,6 +12,10 @@ import { m } from 'motion/react';
 
 const TerrainView = lazy(() => import('./components/TerrainView'));
 const SummitView = lazy(() => import('./components/SummitView'));
+const HikeView = lazy(() => import('./components/HikeView'));
+const ProfileView = lazy(() => import('./components/ProfileView'));
+import { useHikeRecorder } from './hooks/useHikeRecorder';
+import { peaksPassed, MIN_SAVE_M } from './lib/hiking';
 import DetailPanel from './components/DetailPanel';
 import Sidebar from './components/Sidebar';
 import StatsBar from './components/StatsBar';
@@ -55,6 +59,10 @@ export default function App() {
   const [mapFocus, setMapFocus] = useState(null);
   const [summitMountain, setSummitMountain] = useState(null);
   const [toast, setToast] = useState('');
+  const [hikes, setHikes] = useLocalStorage('mountkh_hikes_v1', []);
+  const [bagged, setBagged] = useLocalStorage('mountkh_bagged_v1', {});
+  const [pendingHike, setPendingHike] = useState(null);
+  const rec = useHikeRecorder();
 
   const t = useCallback((key) => I18N[lang]?.[key] ?? I18N.en[key] ?? key, [lang]);
 
@@ -176,6 +184,53 @@ export default function App() {
     setSummitMountain(m);
   }, []);
 
+  // ---- hiking ----
+  const startHike = useCallback((m) => {
+    setDetailOpen(false);
+    if (rec.status === 'idle' && m) rec.setTarget(m);
+    setView('hike');
+  }, [rec]);
+
+  const finishHike = useCallback(() => setPendingHike(rec.finish()), [rec]);
+
+  const saveHike = useCallback(() => {
+    const h = pendingHike;
+    if (!h || h.distance < MIN_SAVE_M) return;
+    const passed = peaksPassed(h.points, mountainsRaw, 80);
+    setHikes((prev) => [h, ...prev.filter((x) => x.id !== h.id)]);
+    if (passed.length) setBagged((prev) => {
+      const next = { ...prev };
+      passed.forEach((m) => { next[String(m.id)] ??= { at: h.endedAt, hikeId: h.id }; });
+      return next;
+    });
+    setPendingHike(null);
+    setToast(t('hikeSaved'));
+  }, [pendingHike, mountainsRaw, setHikes, setBagged, t]);
+
+  const toggleBagged = useCallback((m) => {
+    setBagged((prev) => {
+      const key = String(m.id);
+      const next = { ...prev };
+      if (next[key]) delete next[key]; else next[key] = { at: Date.now(), hikeId: null };
+      return next;
+    });
+  }, [setBagged]);
+
+  // Reaching a summit while recording bags it straight away
+  const fixLat = rec.live.fix?.lat, fixLon = rec.live.fix?.lon, fixAcc = rec.live.fix?.acc;
+  useEffect(() => {
+    if (rec.status !== 'recording' || fixLat == null || !mountainsRaw.length || fixAcc > 40) return;
+    const here = peaksPassed([{ lat: fixLat, lon: fixLon }], mountainsRaw, 60);
+    const fresh = here.filter((m) => !bagged[String(m.id)]);
+    if (!fresh.length) return;
+    setBagged((prev) => {
+      const next = { ...prev };
+      fresh.forEach((m) => { next[String(m.id)] ??= { at: Date.now(), hikeId: `h-live` }; });
+      return next;
+    });
+    setToast(`${t('baggedToast')} ${fresh.map((m) => m._name || m.name).join(', ')}`);
+  }, [rec.status, fixLat, fixLon, fixAcc, mountainsRaw, bagged, setBagged, t]);
+
   const shuffle = useCallback(() => {
     const pool = filtered.length ? filtered : mountainsRaw;
     if (pool.length) showDetail(pool[Math.floor(Math.random() * pool.length)]);
@@ -217,7 +272,7 @@ export default function App() {
       <Header
         search={search} onSearch={setSearch}
         activeTab={activeTab} onTabChange={setActiveTab}
-        view={view} onViewChange={setView}
+        view={view} onViewChange={setView} recStatus={rec.status}
         theme={theme} onToggleTheme={toggleTheme}
         lang={lang} onToggleLang={() => setLang((l) => (l === 'km' ? 'en' : 'km'))}
         onMenu={() => setSidebarOpen(true)} onHome={goHome}
@@ -225,11 +280,11 @@ export default function App() {
         filtersOpen={filtersOpen} onToggleFilters={() => setFiltersOpen((v) => !v)}
         filterCount={filterCount} onClearFilters={clearFilters}
         onShuffle={shuffle} t={t}
-        hideMobile={trailHome}
+        hideMobile={trailHome || view === 'hike' || view === 'me'}
       />
 
       <FilterPanel
-        open={filtersOpen} t={t} lang={lang}
+        open={filtersOpen} onClose={() => setFiltersOpen(false)} resultCount={filtered.length} t={t} lang={lang}
         fcode={fcode} onFcodeChange={setFcode}
         country={country} onCountryChange={setCountry}
         province={province} onProvinceChange={setProvince} provinces={provinces}
@@ -239,7 +294,7 @@ export default function App() {
         onClear={clearFilters} filterCount={filterCount}
       />
 
-      {view !== 'provinces' && (
+      {!['provinces', 'hike', 'me'].includes(view) && (
         <div className={trailHome ? 'max-md:hidden' : ''}><StatsBar
           total={mountainsRaw.length} showing={filtered.length} search={search.trim()} provider={provider}
           province={province} onClearProvince={() => setProvince('')} lang={lang} t={t}
@@ -267,6 +322,24 @@ export default function App() {
             mountains={mountainsRaw} lang={lang} t={t} activeProvince={province}
             onPick={(p) => { setProvince(p); setActiveTab('all'); setView('list'); }}
           />
+        ) : view === 'hike' ? (
+          <Suspense fallback={null}>
+            <HikeView
+              rec={rec} mountains={mountainsRaw} pending={pendingHike}
+              onFinish={finishHike} onSave={saveHike} onDiscard={() => setPendingHike(null)}
+              lang={lang} t={t}
+            />
+          </Suspense>
+        ) : view === 'me' ? (
+          <Suspense fallback={null}>
+            <ProfileView
+              hikes={hikes} bagged={bagged} mountains={mountainsRaw} favoritesCount={favorites.length}
+              onDeleteHike={(id) => setHikes((prev) => prev.filter((h) => h.id !== id))}
+              onOpenPeak={showDetail}
+              onShowSaved={() => { setActiveTab('favorites'); setView('list'); }}
+              lang={lang} t={t}
+            />
+          </Suspense>
         ) : view === 'map' ? (
           <MapView
             mountains={filtered} provider={provider} onProviderChange={setProvider}
@@ -289,6 +362,8 @@ export default function App() {
         isFav={detailMountain ? favorites.includes(String(detailMountain.id)) : false}
         onToggleFav={toggleFav} t={t} lang={lang} theme={theme}
         onShowOnMap={showOnMap} onShowSummit={showSummit} onToast={showToast}
+        onStartHike={startHike} onToggleBagged={toggleBagged}
+        isBagged={detailMountain ? !!bagged[String(detailMountain.id)] : false}
       />
 
       <Sidebar

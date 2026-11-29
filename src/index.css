@@ -637,6 +637,10 @@ html[lang="km"] [class*="tracking-"] { letter-spacing: 0 !important; }
 .tabbar-item[aria-current="page"] { color: var(--accent-ink); }
 .tabbar-item .ic { position: absolute; inset: 0; display: grid; place-items: center; }
 .tabbar-item .ic-glyph { position: relative; z-index: 1; display: grid; place-items: center; }
+.tabbar-rec { position: absolute; top: 0.45rem; right: 0.45rem; z-index: 2; width: 0.6rem; height: 0.6rem; border-radius: 999px; background: var(--muted); box-shadow: 0 0 0 2px var(--card); }
+.tabbar-rec.is-live { background: #e5533d; animation: rec-blink 1.6s ease-in-out infinite; }
+@keyframes rec-blink { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .tabbar-rec.is-live { animation: none; } }
 .tabbar-pill { position: absolute; inset: 0; border-radius: 999px; background: var(--accent); box-shadow: 0 8px 20px color-mix(in srgb, var(--accent) 55%, transparent); }
 .tabbar-label { max-width: 100%; padding: 0 1px; white-space: nowrap; line-height: 1.45; }
 
@@ -751,3 +755,8 @@ html[lang="km"] [class*="tracking-"] { letter-spacing: 0 !important; }
 
 /* The floating icon nav is for phones; the desktop header carries navigation. */
 @media (min-width: 768px) { .tabbar { display: none; } }
+@keyframes sheet-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+.animate-fade-in { animation: fade-in 200ms ease-out both; }
+@media (max-width: 767.98px) { .filter-sheet { animation: sheet-up 280ms cubic-bezier(0.2, 0.8, 0.2, 1) both; } }
+@media (prefers-reduced-motion: reduce) { .filter-sheet, .animate-fade-in { animation: none; } }

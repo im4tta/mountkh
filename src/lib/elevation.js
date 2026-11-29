@@ -10,6 +10,7 @@
 // Google Earth Engine's GEM-15, regional lidar for other countries) are documented in
 // ELEVATION_CATALOG so the app can credit and link them honestly.
 import { decodePng, canDecodePng } from './pngDecode';
+import { haversine } from './utils';
 
 const TILE = 256;
 const ZOOM = 12;
@@ -59,6 +60,24 @@ async function getJson(url, signal) {
 
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
+const tileCache = new Map(); // "x/y" -> Promise<decoded png>; tiles are shared by every lookup
+function loadTile(tx, ty, signal) {
+  const key = `${tx}/${ty}`;
+  if (!tileCache.has(key)) {
+    const job = (async () => {
+      const t = withTimeout(TIMEOUT_MS, signal);
+      try {
+        const res = await fetch(`https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${ZOOM}/${tx}/${ty}.png`, { signal: t.signal });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return await decodePng(await res.arrayBuffer());
+      } finally { t.done(); }
+    })();
+    job.catch(() => tileCache.delete(key)); // failed tiles may be retried
+    tileCache.set(key, job);
+  }
+  return tileCache.get(key);
+}
+
 /** Terrarium tile sample with bilinear interpolation. */
 export async function terrariumElevation(lat, lon, signal) {
   if (!canDecodePng) throw new Error('PNG decoding unsupported');
@@ -67,13 +86,7 @@ export async function terrariumElevation(lat, lon, signal) {
   const xf = ((lon + 180) / 360) * n;
   const yf = ((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2) * n;
   const tx = Math.floor(xf), ty = Math.floor(yf);
-  const t = withTimeout(TIMEOUT_MS, signal);
-  let png;
-  try {
-    const res = await fetch(`https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${ZOOM}/${tx}/${ty}.png`, { signal: t.signal });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    png = await decodePng(await res.arrayBuffer());
-  } finally { t.done(); }
+  const png = await loadTile(tx, ty, signal);
   const px = Math.min(TILE - 1.001, Math.max(0, (xf - tx) * TILE - 0.5));
   const py = Math.min(TILE - 1.001, Math.max(0, (yf - ty) * TILE - 0.5));
   const x0 = Math.floor(px), y0 = Math.floor(py), fx = px - x0, fy = py - y0;
@@ -82,6 +95,17 @@ export async function terrariumElevation(lat, lon, signal) {
     return png.data[i] * 256 + png.data[i + 1] + png.data[i + 2] / 256 - 32768;
   };
   return (h(x0, y0) * (1 - fx) + h(x0 + 1, y0) * fx) * (1 - fy) + (h(x0, y0 + 1) * (1 - fx) + h(x0 + 1, y0 + 1) * fx) * fy;
+}
+
+/** Elevation along the straight line a -> b: [{ d (m from a), elev (m | null) }]. */
+export async function elevationProfile(a, b, samples = 56, signal) {
+  const total = haversine(a.lat, a.lon, b.lat, b.lon);
+  const pts = Array.from({ length: samples }, (_, i) => {
+    const f = i / (samples - 1);
+    return { lat: a.lat + (b.lat - a.lat) * f, lon: a.lon + (b.lon - a.lon) * f, d: total * f };
+  });
+  const elevs = await Promise.all(pts.map((p) => terrariumElevation(p.lat, p.lon, signal).catch(() => null)));
+  return pts.map((p, i) => ({ d: p.d, elev: elevs[i] }));
 }
 
 async function copernicus90(lat, lon, signal) {

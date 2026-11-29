@@ -14,6 +14,7 @@ import MountainGlyph from './MountainGlyph';
 import ElevationSources from './ElevationSources';
 import ElevationGauge from './ElevationGauge';
 import PeakImage from './PeakImage';
+import HikePlan from './HikePlan';
 import { provinceLabel, formatNumber } from '../lib/provinces';
 const ExportCard = lazy(() => import('./ExportCard'));
 
@@ -36,7 +37,7 @@ function Fact({ label, value, mono }) {
 
 export default function DetailPanel({
   mountain, open, onClose, isFav, onToggleFav,
-  t, lang, theme, onShowOnMap, onShowSummit, onToast,
+  t, lang, theme, onShowOnMap, onShowSummit, onToast, onStartHike, isBagged, onToggleBagged,
 }) {
   // Drag the header down to dismiss the bottom sheet (phones only).
   const startSheetDrag = (e) => {
@@ -214,7 +215,17 @@ export default function DetailPanel({
           </div>
 
           <div className="px-5 pb-32 pt-6 sm:px-6">
+          <button
+            onClick={() => onToggleBagged(mountain)}
+            aria-pressed={!!isBagged}
+            className={`mb-1 mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-full border text-[14px] font-bold transition-colors ${isBagged ? 'border-transparent bg-[var(--ink)] text-[var(--card)]' : 'border-[var(--rule-strong)] bg-[var(--card)]'}`}
+          >
+            <Check className="h-5 w-5" />{isBagged ? t('baggedYes') : t('baggedMark')}
+          </button>
+
           <ElevationGauge elev={elev} t={t} />
+
+          <HikePlan mountain={mountain} onStartHike={onStartHike} t={t} lang={lang} />
 
           <ElevationSources mountain={mountain} listed={elev} t={t} />
 
