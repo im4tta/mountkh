@@ -123,7 +123,7 @@ function leafMass(r, at, { sy = 0.8, sx = 1, detail = 1, seed = 0, centre, palet
     if (t < 0.5) c.copy(c0).lerp(c1, t * 2); else c.copy(c1).lerp(c2, (t - 0.5) * 2);
     c.offsetHSL(0, 0, (noise3(v.x * 7, v.y * 7, v.z * 7) - 0.5) * 0.05);
     if (cover < 1) c.lerp(DRY, (1 - cover) * 0.75);
-    if (bl && nn.y > -0.1 && noise3(v.x * 9 + seed, v.y * 9, v.z * 9) > 0.48) c.lerp(bl, 0.82);
+    if (bl && nn.y > 0.2) { const f = noise3(v.x * 11 + seed, v.y * 11, v.z * 11); if (f > 0.58) c.lerp(bl, Math.min(0.75, (f - 0.58) * 4)); } // scattered blossom on the sunlit top
     col.set([c.r, c.g, c.b], i * 3);
   }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));

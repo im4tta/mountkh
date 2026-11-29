@@ -1046,7 +1046,7 @@ export default function SummitView({ mountain, mountains = [], onJump, onClose, 
         </div>
 
         {panel === 'trees' && forestSpecies.length > 0 && (
-          <div className={`pointer-events-auto absolute left-3 right-[4.75rem] top-[calc(max(0.75rem,env(safe-area-inset-top))+14.25rem)] max-h-[52vh] max-w-[360px] overflow-y-auto overscroll-contain rounded-xl p-4 sm:left-6 ${glass} animate-pop-in`}>
+          <div className={`pointer-events-auto absolute left-3 right-[4.75rem] top-[calc(max(0.75rem,env(safe-area-inset-top))+14.25rem)] z-30 max-h-[52vh] max-w-[360px] overflow-y-auto overscroll-contain rounded-xl p-4 sm:left-6 ${glass} animate-pop-in`}>
             <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-white/60">{t('treesTitle')}</div>
             <p className="mt-1 text-[11px] leading-snug text-white/60">{t('treesNote')}</p>
             <ul className="mt-3 space-y-1.5">
@@ -1106,7 +1106,7 @@ export default function SummitView({ mountain, mountains = [], onJump, onClose, 
 
         <div className="pointer-events-none absolute bottom-[calc(5.75rem+env(safe-area-inset-bottom))] left-3 right-[4.75rem] z-20 flex flex-col items-center gap-2 sm:left-6 sm:right-6">
           {note && <div className="pointer-events-auto max-w-[440px] rounded-xl border border-white/20 bg-black/65 px-3 py-2 text-center text-[12px] leading-snug backdrop-blur-md animate-pop-in" role="status">{note}</div>}
-          {shown
+          {shown && panel !== 'trees'
             ? <SummitTargetCard info={shown} t={t} lang={lang} onClose={pinned ? () => setPinned(null) : null}
                 onStand={() => jumpRef.current?.(shown.m)} onDetails={onDetails ? () => onDetails(shown.m) : null} />
             : gyroOn && <div className="rounded-full border border-white/15 bg-black/45 px-3.5 py-1.5 text-[12px] font-semibold text-white/80 backdrop-blur-md">{t('vrAim')}</div>}
