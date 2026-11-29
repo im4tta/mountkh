@@ -284,7 +284,7 @@ export default function App() {
       />
 
       <FilterPanel
-        open={filtersOpen} t={t} lang={lang}
+        open={filtersOpen} onClose={() => setFiltersOpen(false)} resultCount={filtered.length} t={t} lang={lang}
         fcode={fcode} onFcodeChange={setFcode}
         country={country} onCountryChange={setCountry}
         province={province} onProvinceChange={setProvince} provinces={provinces}

@@ -79,6 +79,7 @@ export default function TrailHome({
   onMenu, onToggleTheme, onToggleLang, theme, total,
 }) {
   const searchRef = useRef(null);
+  const pageRef = useRef(null);
 
   const topBar = (
     <div className="flex items-center justify-between px-5 pt-[max(1rem,env(safe-area-inset-top))] md:hidden">
@@ -145,7 +146,7 @@ export default function TrailHome({
   }
 
   return (
-    <div className="skin-trail scroll-area h-full overflow-y-auto pb-6">
+    <div ref={pageRef} className="skin-trail scroll-area h-full overflow-y-auto">
       <div className="mx-auto max-w-[1100px]">
         {topBar}
         {greeting}
@@ -157,15 +158,15 @@ export default function TrailHome({
             <h2 className="text-[1.15rem] font-bold">{t('trailFeatured')}</h2>
             <button onClick={onProvinces} className="flex items-center gap-1 text-[13px] font-semibold text-[var(--forest)]">{t('trailProvinces')}<ChevronRight className="h-4 w-4" /></button>
           </div>
-          <div className="hide-scrollbar mt-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-5 pb-6 pt-7">
+          <div className="hide-scrollbar mt-2 flex snap-x snap-mandatory gap-4 overflow-x-auto px-5 pb-4 pt-6">
             {featured.map((mt, i) => (
               <PeakCard key={mt.id} mountain={mt} index={i} isFav={favorites.includes(String(mt.id))} onToggleFav={onToggleFav} onSelect={onSelect} onGo={onSummit} lang={lang} t={t} />
             ))}
           </div>
         </section>
 
-        <div className="mx-auto flex h-[min(640px,80dvh)] max-w-[980px] flex-col px-3 pb-28 sm:px-8 md:pb-10">
-          <Register mountains={mountains} favorites={favorites} onToggleFav={onToggleFav} onSelect={onSelect} lang={lang} t={t} onClear={onClear} skin="trail" distances={distances} />
+        <div className="mx-auto max-w-[980px] px-3 sm:px-8">
+          <Register mountains={mountains} favorites={favorites} onToggleFav={onToggleFav} onSelect={onSelect} lang={lang} t={t} onClear={onClear} skin="trail" distances={distances} pageScrollRef={pageRef} />
         </div>
       </div>
     </div>
