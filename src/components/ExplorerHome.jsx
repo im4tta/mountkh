@@ -41,7 +41,7 @@ function Featured({ items, t, onSelect }) {
         <h2 className="text-xl font-black">{t('featuredTitle')}</h2>
       </div>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        {items.map((m, i) => (
+        {items.slice(0, 4).map((m, i) => (
           <button key={m.id} onClick={() => onSelect(m)} className="explorer-card">
             <span className="absolute right-3 top-3 text-2xl">{['🏔️', '⛰️', '🔥', '✨'][i]}</span>
             <span className="text-[10px] font-black uppercase tracking-widest text-[var(--rust)]">0{i + 1}</span>

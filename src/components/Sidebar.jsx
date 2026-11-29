@@ -72,8 +72,8 @@ export default function Sidebar({
           <Section title={t('homeStyle')}>
             <div className="grid grid-cols-2 gap-2">
               {[
+                ['trail', t('homeTrail'), '🥾'],
                 ['atlas', t('homeAtlas'), '🗺'],
-                ['explorer', t('homeExplorer'), '⛰'],
               ].map(([key, label, emoji]) => (
                 <button key={key} onClick={() => onHomeSkin(key)}
                   className={`rounded-xl border px-2 py-3 text-center transition-colors ${homeSkin === key

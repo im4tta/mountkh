@@ -1,4 +1,4 @@
-const VERSION = 'mountkh-v8'
+const VERSION = 'mountkh-v9'
 const SHELL_CACHE = `shell-${VERSION}`
 const TILE_CACHE = `tiles-${VERSION}`
 const SHELL_URLS = ['/', '/index.html', '/manifest.json', '/mountains-kh.json', '/favicon.ico']
@@ -50,7 +50,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url)
 
   // Never intercept third-party APIs or tile providers with a custom strategy.
-  if (url.hostname.includes('tile.openstreetmap.org') || url.hostname.includes('.google.com')) {
+  if (url.hostname.includes('tile.openstreetmap.org') || url.hostname.includes('.google.com') || url.hostname.includes('arcgisonline.com')) {
     event.respondWith(cacheFirst(request, TILE_CACHE))
     return
   }

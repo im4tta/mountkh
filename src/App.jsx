@@ -47,7 +47,7 @@ export default function App() {
 
   const [view, setView] = useState('list');
   const [provider, setProvider] = useState('google');
-  const [homeSkin, setHomeSkin] = useLocalStorage('mountkh_home_v2', 'explorer');
+  const [homeSkin, setHomeSkin] = useLocalStorage('mountkh_home_v3', 'trail');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [detailMountain, setDetailMountain] = useState(null);
@@ -104,7 +104,7 @@ export default function App() {
   }, [mountainsRaw, search, fcode, country, province, favFilter, activeTab, elevBand, sort, favorites, distances]);
 
   const featured = useMemo(
-    () => mountainsRaw.slice().sort((a, b) => (elevationOf(b) || 0) - (elevationOf(a) || 0)).slice(0, 4),
+    () => mountainsRaw.slice().sort((a, b) => (elevationOf(b) || 0) - (elevationOf(a) || 0)).slice(0, 8),
     [mountainsRaw]
   );
   const provinces = useMemo(() => [...new Set(mountainsRaw.map((m) => m.province).filter(Boolean))].sort(), [mountainsRaw]);
@@ -112,6 +112,7 @@ export default function App() {
   const withElevCount = useMemo(() => mountainsRaw.filter((m) => (elevationOf(m) || 0) > 0).length, [mountainsRaw]);
 
   const filterCount = [search.trim(), fcode, country, province, elevBand, favFilter ? 'f' : '', activeTab !== 'all' ? 't' : ''].filter(Boolean).length;
+  const trailHome = view === 'list' && homeSkin === 'trail';
   const showIntro = filterCount === 0 && sort !== 'name' && sort !== 'near';
 
   const clearFilters = useCallback(() => {
@@ -224,6 +225,7 @@ export default function App() {
         filtersOpen={filtersOpen} onToggleFilters={() => setFiltersOpen((v) => !v)}
         filterCount={filterCount} onClearFilters={clearFilters}
         onShuffle={shuffle} t={t}
+        hideMobile={trailHome}
       />
 
       <FilterPanel
@@ -238,10 +240,10 @@ export default function App() {
       />
 
       {view !== 'provinces' && (
-        <StatsBar
+        <div className={trailHome ? 'max-md:hidden' : ''}><StatsBar
           total={mountainsRaw.length} showing={filtered.length} search={search.trim()} provider={provider}
           province={province} onClearProvince={() => setProvince('')} lang={lang} t={t}
-        />
+        /></div>
       )}
 
       <main className="app-main relative min-h-0 flex-1">
@@ -256,6 +258,9 @@ export default function App() {
             activeTab={activeTab} onTabChange={setActiveTab}
             lang={lang} t={t} onClear={clearFilters}
             onExploreMap={() => setView('map')} showIntro={showIntro} focus={!!province || sort === 'near'} distances={distances}
+            onSummit={showSummit} onProvinces={() => setView('provinces')}
+            sort={sort} onNear={toggleNear} nearBusy={locating} filterCount={filterCount} onToggleFilters={() => setFiltersOpen((v) => !v)}
+            onMenu={() => setSidebarOpen(true)} onToggleTheme={toggleTheme} onToggleLang={() => setLang((l) => (l === 'km' ? 'en' : 'km'))} theme={theme}
           />
         ) : view === 'provinces' ? (
           <ProvincesView
