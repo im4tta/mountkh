@@ -430,7 +430,7 @@ export default function SummitView({ mountain, mountains = [], onJump, onClose, 
         const slopeAt = (x, zz) => Math.hypot(groundAt(x + 30, zz) - groundAt(x - 30, zz), groundAt(x, zz + 30) - groundAt(x, zz - 30)) / 60;
         const forest = createForest({ count: MOBILE ? 4500 : 9000, groundAt, exaggeration: EXAGGERATION, slopeAt, greenAt });
         forest.scatter(camera.position.x, camera.position.z);
-        scene.add(forest.mesh);
+        scene.add(forest.group);
         let forestAt = { x: camera.position.x, z: camera.position.z };
 
         // Nearby peaks: the 10 closest get full labels, the rest are dots that expand when pointed at.
@@ -664,6 +664,7 @@ export default function SummitView({ mountain, mountains = [], onJump, onClose, 
         const qInv = new THREE.Quaternion();
         const toVec = new THREE.Vector3();
         const loop = (now) => {
+          forest.update(now / 1000);
           if (disposed) return;
           const dt = Math.min((now - last) / 1000, 0.1);
           last = now;
