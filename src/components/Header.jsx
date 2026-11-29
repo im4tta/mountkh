@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Menu, Map as MapIcon, List, Search, Moon, Sun, Shuffle, SlidersHorizontal, X, Home, MapPin, Heart, LayoutGrid, LocateFixed, Loader2 } from 'lucide-react';
+import { Menu, Map as MapIcon, List, Search, Moon, Sun, Shuffle, SlidersHorizontal, X, Home, MapPin, Heart, LayoutGrid, LocateFixed, Loader2, Footprints, UserRound } from 'lucide-react';
 import { m } from 'motion/react';
 import MountainGlyph from './MountainGlyph';
 
@@ -17,7 +17,7 @@ export default function Header({
   view, onViewChange,
   theme, onToggleTheme, lang, onToggleLang, onMenu, onHome,
   sort, onSortChange, filtersOpen, onToggleFilters,
-  filterCount, onClearFilters, onShuffle, nearBusy, onToggleNear, hideMobile, t,
+  filterCount, onClearFilters, onShuffle, nearBusy, onToggleNear, hideMobile, recStatus = 'idle', t,
 }) {
   const searchRef = useRef(null);
   const [mobileSearch, setMobileSearch] = useState(false);
@@ -26,6 +26,8 @@ export default function Header({
     ['provinces', t('navProvinces'), <LayoutGrid className="h-4 w-4" />],
     ['map', t('mapView'), <MapIcon className="h-4 w-4" />],
     ['terrain', t('terrainView') || '3D', <MountainGlyph name="mountain" className="h-4 w-4" />],
+    ['hike', t('navHike'), <Footprints className="h-4 w-4" />],
+    ['me', t('navMe'), <UserRound className="h-4 w-4" />],
   ];
 
   useEffect(() => {
@@ -158,18 +160,19 @@ export default function Header({
     </header>
     <nav className="tabbar md:hidden" aria-label={t('viewLabel') || 'View'}>
       {[
-        ['home', t('navHome'), <Home className="h-[22px] w-[22px]" />, view === 'list' && activeTab !== 'favorites', () => { if (activeTab === 'favorites') onTabChange('all'); onViewChange('list'); }],
-        ['provinces', t('navProvinces'), <MapPin className="h-[22px] w-[22px]" />, view === 'provinces', () => onViewChange('provinces')],
+        ['home', t('navHome'), <Home className="h-[22px] w-[22px]" />, view === 'list' || view === 'provinces', () => { if (activeTab === 'favorites') onTabChange('all'); onViewChange('list'); }],
         ['map', t('mapView'), <MapIcon className="h-[22px] w-[22px]" />, view === 'map', () => onViewChange('map')],
+        ['hike', t('navHike'), <Footprints className="h-[22px] w-[22px]" />, view === 'hike', () => onViewChange('hike')],
         ['terrain', t('nav3d'), <MountainGlyph name="mountain" className="h-[22px] w-[22px]" />, view === 'terrain', () => onViewChange('terrain')],
-        ['saved', t('navSaved'), <Heart className="h-[22px] w-[22px]" />, view === 'list' && activeTab === 'favorites', () => { onTabChange('favorites'); onViewChange('list'); }],
+        ['me', t('navMe'), <UserRound className="h-[22px] w-[22px]" />, view === 'me', () => onViewChange('me')],
       ].map(([key, label, icon, active, go]) => (
         <button key={key} onClick={go} aria-current={active ? 'page' : undefined} className="tabbar-item">
           <span className="ic">
             {active && <m.span layoutId="tabbar-pill" className="tabbar-pill" transition={{ type: 'spring', stiffness: 520, damping: 36 }} />}
             <span className="ic-glyph">{icon}</span>
+            {key === 'hike' && recStatus !== 'idle' && <span className={`tabbar-rec ${recStatus === 'recording' ? 'is-live' : ''}`} aria-hidden="true" />}
           </span>
-          <span className="sr-only">{label}</span>
+          <span className="sr-only">{label}{key === 'hike' && recStatus !== 'idle' ? ` · ${t(recStatus === 'recording' ? 'hikeRecording' : 'hikePaused')}` : ''}</span>
         </button>
       ))}
     </nav>
