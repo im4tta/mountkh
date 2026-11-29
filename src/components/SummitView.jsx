@@ -5,7 +5,7 @@ import { Water } from 'three/examples/jsm/objects/Water.js';
 import { createSky, phaseLabel, moonPhaseName, dirFromAzAlt } from '../lib/skyDome';
 import { decodePng, canDecodePng } from '../lib/pngDecode';
 import { StereoEffect } from 'three/examples/jsm/effects/StereoEffect.js';
-import { Compass, Loader2, RotateCcw, X, Play, Pause, Mountain, Footprints, Sun, Moon, Sunrise, Sunset, MoveVertical, Radio, Smartphone, Glasses, LocateFixed, Film } from 'lucide-react';
+import { Compass, Loader2, RotateCcw, X, Play, Pause, Mountain, Footprints, Sun, Moon, Sunrise, Sunset, MoveVertical, Radio, Smartphone, Glasses, LocateFixed, Film, TreeDeciduous, Flower2, Leaf } from 'lucide-react';
 import { createOrientationTracker, requestWakeLock } from '../lib/orientation';
 import SummitTargetCard from './SummitTargetCard';
 import GifSheet from './GifSheet';
@@ -232,6 +232,7 @@ export default function SummitView({ mountain, mountains = [], onJump, onClose, 
   const [note, setNote] = useState('');
   const [locating, setLocating] = useState(false);
   const [gif, setGif] = useState(null);
+  const [forestSpecies, setForestSpecies] = useState([]);
 
   useEffect(() => {
     if (!mountain || !mountRef.current) return;
@@ -428,7 +429,8 @@ export default function SummitView({ mountain, mountains = [], onJump, onClose, 
           return g > r * 1.03 && g > b * 1.04 && (r + g + b) / 3 < 160;
         };
         const slopeAt = (x, zz) => Math.hypot(groundAt(x + 30, zz) - groundAt(x - 30, zz), groundAt(x, zz + 30) - groundAt(x, zz - 30)) / 60;
-        const forest = createForest({ count: MOBILE ? 4500 : 9000, groundAt, exaggeration: EXAGGERATION, slopeAt, greenAt });
+        const forest = createForest({ count: MOBILE ? 4500 : 9000, groundAt, exaggeration: EXAGGERATION, slopeAt, greenAt, province: mountain.province, elevation: elev, seedKey: mountain.id });
+        setForestSpecies(forest.species);
         forest.scatter(camera.position.x, camera.position.z);
         scene.add(forest.group);
         let forestAt = { x: camera.position.x, z: camera.position.z };
@@ -1021,6 +1023,17 @@ export default function SummitView({ mountain, mountains = [], onJump, onClose, 
               </span>
               {live && <span className="flex items-center gap-1 rounded-full bg-[#e5533d]/90 px-1.5 py-0.5 text-[9px] font-bold uppercase"><Radio className="h-2.5 w-2.5" />{t('summitLive')}</span>}
             </button>
+            {forestSpecies.length > 0 && (
+              <button
+                onClick={() => setPanel((v) => (v === 'trees' ? null : 'trees'))}
+                className="mt-1.5 flex min-h-11 w-full items-center gap-2 rounded-lg bg-white/5 px-2.5 py-1.5 text-left hover:bg-white/10"
+                aria-expanded={panel === 'trees'}
+              >
+                <TreeDeciduous className="h-4 w-4 shrink-0 text-[#8fc7a9]" />
+                <span className="min-w-0 flex-1 truncate text-[11px] font-semibold text-white/80">{forestSpecies.length} {t('treesSpecies')}</span>
+                {forestSpecies.some((sp) => sp.flowering) && <Flower2 className="h-3.5 w-3.5 shrink-0 text-[#f4b6cf]" aria-hidden="true" />}
+              </button>
+            )}
           </div>
           <div className="pointer-events-auto flex shrink-0 flex-col items-center gap-2">
             <button onClick={onClose} className={`grid h-11 w-11 place-items-center rounded-full ${glass} hover:bg-white/10`} title={t('close')} aria-label={t('close')}><X className="h-4 w-4" /></button>
@@ -1031,6 +1044,30 @@ export default function SummitView({ mountain, mountains = [], onJump, onClose, 
             <button onClick={reset} className={`grid h-11 w-11 place-items-center rounded-full ${glass} hover:bg-white/10`} title={t('summitReset')} aria-label={t('summitReset')}><RotateCcw className="h-4 w-4" /></button>
           </div>
         </div>
+
+        {panel === 'trees' && forestSpecies.length > 0 && (
+          <div className={`pointer-events-auto absolute left-3 right-[4.75rem] top-[calc(max(0.75rem,env(safe-area-inset-top))+14.25rem)] max-h-[52vh] max-w-[360px] overflow-y-auto overscroll-contain rounded-xl p-4 sm:left-6 ${glass} animate-pop-in`}>
+            <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-white/60">{t('treesTitle')}</div>
+            <p className="mt-1 text-[11px] leading-snug text-white/60">{t('treesNote')}</p>
+            <ul className="mt-3 space-y-1.5">
+              {forestSpecies.map((sp) => (
+                <li key={sp.id} className="rounded-lg bg-white/5 px-3 py-2">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="truncate text-[13px] font-bold">{sp.km || sp.en || sp.sci}</span>
+                    <span className="shrink-0 text-[10px] tabular-nums text-white/55">{sp.arch === 'shrub' ? t('treesShrub') : `${t('treesUpTo')} ${Math.round(sp.h)} m`}</span>
+                  </div>
+                  <div className="truncate text-[11px] italic text-white/60">{sp.sci}{sp.en ? <span className="not-italic"> · {sp.en}</span> : null}</div>
+                  <div className="mt-1 flex flex-wrap gap-1 text-[10px] font-semibold">
+                    <span className="rounded-full bg-white/10 px-2 py-0.5 text-white/75">{t(sp.hab === 'D' ? 'treesDeciduous' : sp.hab === 'S' ? 'treesSemi' : 'treesEvergreen')}</span>
+                    {sp.flowering && <span className="flex items-center gap-1 rounded-full px-2 py-0.5 text-[#1b1b1b]" style={{ background: sp.flowerColour }}><Flower2 className="h-3 w-3" aria-hidden="true" />{t('treesFlowering')}</span>}
+                    {sp.leafCover < 0.6 && <span className="flex items-center gap-1 rounded-full bg-[#9a8442]/70 px-2 py-0.5"><Leaf className="h-3 w-3" aria-hidden="true" />{t('treesLeafless')}</span>}
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-3 text-[10px] leading-snug text-white/45">{t('treesCredit')} <a href="https://thebur.site/tools/cambodian-tree-gallery/" target="_blank" rel="noreferrer" className="underline decoration-white/30 underline-offset-2 hover:text-white/80">thebur.site</a></p>
+          </div>
+        )}
 
         {panel === 'time' && sky && (
           <div className={`pointer-events-auto absolute left-3 right-[4.75rem] top-[calc(max(0.75rem,env(safe-area-inset-top))+11.5rem)] max-w-[360px] rounded-xl p-4 sm:left-6 ${glass} animate-pop-in`}>
