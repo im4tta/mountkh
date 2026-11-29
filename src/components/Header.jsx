@@ -17,7 +17,7 @@ export default function Header({
   view, onViewChange,
   theme, onToggleTheme, lang, onToggleLang, onMenu, onHome,
   sort, onSortChange, filtersOpen, onToggleFilters,
-  filterCount, onClearFilters, onShuffle, nearBusy, onToggleNear, t,
+  filterCount, onClearFilters, onShuffle, nearBusy, onToggleNear, hideMobile, t,
 }) {
   const searchRef = useRef(null);
   const [mobileSearch, setMobileSearch] = useState(false);
@@ -43,7 +43,7 @@ export default function Header({
 
   return (
     <>
-    <header className="relative z-40 shrink-0 border-b border-[var(--rule)] bg-[color-mix(in_srgb,var(--paper)_95%,transparent)] backdrop-blur-xl">
+    <header className={`relative z-40 shrink-0 border-b border-[var(--rule)] bg-[color-mix(in_srgb,var(--paper)_95%,transparent)] backdrop-blur-xl ${hideMobile ? 'max-md:hidden' : ''}`}>
       <div className="mx-auto flex max-w-[1400px] items-center gap-1 px-2 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] sm:gap-3 sm:px-6 sm:py-2.5">
         <button onClick={onMenu} className="icon-btn lg:hidden" aria-label={t('menu')}>
           <Menu className="h-5 w-5" />
@@ -169,7 +169,7 @@ export default function Header({
             {active && <m.span layoutId="tabbar-pill" className="tabbar-pill" transition={{ type: 'spring', stiffness: 520, damping: 36 }} />}
             <span className="ic-glyph">{icon}</span>
           </span>
-          <span className="tabbar-label">{label}</span>
+          <span className="sr-only">{label}</span>
         </button>
       ))}
     </nav>
