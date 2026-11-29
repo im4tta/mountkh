@@ -363,7 +363,7 @@ export function pickSpecies({ province, elev, seed, max = 9 }) {
  * Instanced forest of real species scattered over green, gentle ground around a point.
  * Returns { group, species, scatter(cx, cz), update(seconds), dispose() }.
  */
-export function createForest({ count, groundAt, exaggeration, slopeAt, greenAt, province, elevation, seedKey = 'mountkh', date = new Date() }) {
+export function createForest({ count, groundAt, surfaceAt = null, exaggeration, slopeAt, greenAt, province, elevation, seedKey = 'mountkh', date = new Date() }) {
   const month = date.getMonth() + 1;
   const seed = hashStr(String(seedKey));
   const picked = pickSpecies({ province, elev: elevation, seed });
@@ -423,7 +423,7 @@ export function createForest({ count, groundAt, exaggeration, slopeAt, greenAt, 
       const mesh = nearOne ? e.near : e.far;
       const idx = nearOne ? e.placedNear++ : e.placed;
       if (!nearOne) e.placed++;
-      pos.set(x, h * exaggeration - 0.25, z);
+      pos.set(x, (surfaceAt ? surfaceAt(x, z) : h * exaggeration) - 0.25, z);
       eu.set((rand() - 0.5) * 0.05, rand() * Math.PI * 2, (rand() - 0.5) * 0.05);
       q.setFromEuler(eu);
       const wj = 0.88 + rand() * 0.24;

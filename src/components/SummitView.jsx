@@ -23,7 +23,12 @@ const SAT_GRID = GRID * 2;
 const SAT_SIZE = SAT_GRID * TILE;
 const MOBILE = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
 const SEGMENTS = MOBILE ? 256 : 384;
+// ground probes around the eye (metres) used to size the camera's near plane
+const NEAR_PROBES = [[0, 0], ...Array.from({ length: 8 }, (_, k) => [Math.cos(k * Math.PI / 4) * 300, Math.sin(k * Math.PI / 4) * 300]), ...Array.from({ length: 8 }, (_, k) => [Math.cos(k * Math.PI / 4 + 0.4) * 900, Math.sin(k * Math.PI / 4 + 0.4) * 900])];
 const EXAGGERATION = 1.35;
+// Low coastal plains sit almost on the sea surface (y = 0) and z-fight with it from a distance:
+// keep land a few metres above the water and the sea floor below it. The DEM gives the sea as <= 0.
+const shoreLift = (h) => (h > 0.25 ? 3 : -4);
 const EYE_HEIGHT = 6;
 const TZ = 'Asia/Phnom_Penh';
 const TZ_OFFSET_MIN = 7 * 60; // Cambodia, Thailand, Laos and Vietnam are all UTC+7, no DST
@@ -320,7 +325,7 @@ export default function SummitView({ mountain, mountains = [], onJump, onClose, 
           const x = position.getX(i);
           const z = position.getZ(i);
           const h = sampleHeight(heights, SIZE / 2 + x / mPerPixel, SIZE / 2 + z / mPerPixel);
-          position.setY(i, h * EXAGGERATION);
+          position.setY(i, h * EXAGGERATION + shoreLift(h));
         }
         geometry.computeVertexNormals();
 
@@ -408,8 +413,9 @@ export default function SummitView({ mountain, mountains = [], onJump, onClose, 
 
         const camera = new THREE.PerspectiveCamera(stateRef.current.fov, 1, 2, worldWidth * 3);
         camera.rotation.order = 'YXZ';
-        camera.position.set(summitX, elev * EXAGGERATION + stateRef.current.eye, summitZ);
+        camera.position.set(summitX, elev * EXAGGERATION + shoreLift(elev) + stateRef.current.eye, summitZ);
         const groundAt = (x, z) => sampleHeight(heights, SIZE / 2 + x / mPerPixel, SIZE / 2 + z / mPerPixel);
+        const surfaceAt = (x, z) => { const h = groundAt(x, z); return h * EXAGGERATION + shoreLift(h); }; // rendered ground height
         camera.aspect = window.innerWidth / window.innerHeight;
         camera.updateProjectionMatrix();
 
@@ -429,7 +435,7 @@ export default function SummitView({ mountain, mountains = [], onJump, onClose, 
           return g > r * 1.03 && g > b * 1.04 && (r + g + b) / 3 < 160;
         };
         const slopeAt = (x, zz) => Math.hypot(groundAt(x + 30, zz) - groundAt(x - 30, zz), groundAt(x, zz + 30) - groundAt(x, zz - 30)) / 60;
-        const forest = createForest({ count: MOBILE ? 4500 : 9000, groundAt, exaggeration: EXAGGERATION, slopeAt, greenAt, province: mountain.province, elevation: elev, seedKey: mountain.id });
+        const forest = createForest({ count: MOBILE ? 4500 : 9000, groundAt, surfaceAt, exaggeration: EXAGGERATION, slopeAt, greenAt, province: mountain.province, elevation: elev, seedKey: mountain.id });
         setForestSpecies(forest.species);
         forest.scatter(camera.position.x, camera.position.z);
         scene.add(forest.group);
@@ -722,10 +728,21 @@ export default function SummitView({ mountain, mountains = [], onJump, onClose, 
           }
 
           // Keep the eye above the ground (smoothed so slopes don't jitter).
-          const targetY = groundAt(camera.position.x, camera.position.z) * EXAGGERATION + stateRef.current.eye;
+          const targetY = surfaceAt(camera.position.x, camera.position.z) + stateRef.current.eye;
           camera.position.y += (targetY - camera.position.y) * Math.min(1, dt * 10);
-          const floorY = groundAt(camera.position.x, camera.position.z) * EXAGGERATION + EYE_MIN;
+          const floorY = surfaceAt(camera.position.x, camera.position.z) + EYE_MIN;
           if (camera.position.y < floorY) camera.position.y = floorY;
+
+          // Depth precision: push the near plane out when the eye is high above everything nearby,
+          // so distant shorelines and water don't flicker. Clearance checks the ground around the eye
+          // (and leaves room for treetops), so nothing close is ever clipped.
+          {
+            let top = -Infinity;
+            for (const [ox, oz] of NEAR_PROBES) top = Math.max(top, surfaceAt(camera.position.x + ox, camera.position.z + oz));
+            const clearance = camera.position.y - top - 45;
+            const near = Math.min(400, Math.max(2, clearance * 0.3));
+            if (Math.abs(near - camera.near) > camera.near * 0.15) { camera.near = near; camera.updateProjectionMatrix(); }
+          }
 
           // Ease view angles and zoom toward their targets for smooth motion.
           const ease = 1 - Math.exp(-dt * (stateRef.current.gyroOn ? 40 : 14));
