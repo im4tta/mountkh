@@ -9,6 +9,8 @@ import { Compass, Loader2, RotateCcw, X, Play, Pause, Mountain, Footprints, Sun,
 import { createOrientationTracker, requestWakeLock } from '../lib/orientation';
 import SummitTargetCard from './SummitTargetCard';
 import GifSheet from './GifSheet';
+import { createTerrainMaterial, buildNormalCanvas } from '../lib/terrainShading';
+import { createForest } from '../lib/trees';
 import { encodeGif, drawCaption } from '../lib/gifRecorder';
 import { elevationOf, haversine } from '../lib/utils';
 
@@ -16,6 +18,9 @@ const ZOOM = 12;
 const GRID = 4;
 const TILE = 256;
 const SIZE = GRID * TILE;
+const SAT_ZOOM = ZOOM + 1; // imagery one level sharper than the elevation grid
+const SAT_GRID = GRID * 2;
+const SAT_SIZE = SAT_GRID * TILE;
 const MOBILE = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
 const SEGMENTS = MOBILE ? 256 : 384;
 const EXAGGERATION = 1.35;
@@ -159,7 +164,7 @@ function contourSegments(heights, level, mPerPixel, exaggeration) {
   const toWorld = ([px, py]) => new THREE.Vector3(
     (px - SIZE / 2) * mPerPixel,
     level * exaggeration + 3,
-    -(py - SIZE / 2) * mPerPixel,
+    (py - SIZE / 2) * mPerPixel,
   );
   for (let y = 0; y < SIZE - step; y += step) {
     for (let x = 0; x < SIZE - step; x += step) {
@@ -247,15 +252,17 @@ export default function SummitView({ mountain, mountains = [], onJump, onClose, 
 
         const raw = new Float32Array(SIZE * SIZE);
         const satCanvas = document.createElement('canvas');
-        satCanvas.width = satCanvas.height = SIZE;
+        satCanvas.width = satCanvas.height = SAT_SIZE;
         const satCtx = satCanvas.getContext('2d');
+        satCtx.fillStyle = '#3d5a34';
+        satCtx.fillRect(0, 0, SAT_SIZE, SAT_SIZE);
 
         const jobs = [];
         for (let row = 0; row < GRID; row++) {
           for (let col = 0; col < GRID; col++) {
             const x = Math.round(startX + col);
             const y = Math.round(startY + row);
-            jobs.push(Promise.all([loadDem(DEM_URL(z, x, y)), loadImage(SAT_URL(z, x, y))]).then(([px, sat]) => {
+            jobs.push(loadDem(DEM_URL(z, x, y)).then((px) => {
               for (let ty = 0; ty < TILE; ty++) {
                 const rowOff = (row * TILE + ty) * SIZE + col * TILE;
                 for (let tx = 0; tx < TILE; tx++) {
@@ -263,8 +270,15 @@ export default function SummitView({ mountain, mountains = [], onJump, onClose, 
                   raw[rowOff + tx] = px[k] * 256 + px[k + 1] + px[k + 2] / 256 - 32768;
                 }
               }
-              satCtx.drawImage(sat, col * TILE, row * TILE, TILE, TILE);
             }));
+          }
+        }
+        // Imagery: a missing tile only leaves a patch of the base colour, it never aborts the view.
+        for (let row = 0; row < SAT_GRID; row++) {
+          for (let col = 0; col < SAT_GRID; col++) {
+            const x = startX * 2 + col;
+            const y = startY * 2 + row;
+            jobs.push(loadImage(SAT_URL(SAT_ZOOM, x, y)).then((img) => { satCtx.drawImage(img, col * TILE, row * TILE, TILE, TILE); }).catch(() => {}));
           }
         }
         await Promise.all(jobs);
@@ -283,7 +297,7 @@ export default function SummitView({ mountain, mountains = [], onJump, onClose, 
         const { x: peakX, z: peakZ } = toLocal(mountain.lat, mountain.lon);
 
         const px = Math.max(0, Math.min(SIZE - 1, SIZE / 2 + peakX / mPerPixel));
-        const py = Math.max(0, Math.min(SIZE - 1, SIZE / 2 - peakZ / mPerPixel));
+        const py = Math.max(0, Math.min(SIZE - 1, SIZE / 2 + peakZ / mPerPixel));
         // Snap to the highest DEM point within ~250 m: listed coordinates are often slightly off the top.
         let bestX = px, bestY = py, demElev = sampleHeight(heights, px, py);
         const r = mountain.noSnap ? 0 : Math.ceil(250 / mPerPixel);
@@ -293,7 +307,7 @@ export default function SummitView({ mountain, mountains = [], onJump, onClose, 
           if (hh > demElev) { demElev = hh; bestX = px + dx; bestY = py + dy; }
         }
         const summitX = (bestX - SIZE / 2) * mPerPixel;
-        const summitZ = -(bestY - SIZE / 2) * mPerPixel;
+        const summitZ = (bestY - SIZE / 2) * mPerPixel;
         const elev = demElev;
         const elevOffset = (elevationOf(mountain) || 0) > 0 ? elevationOf(mountain) - demElev : 0;
         setPeakElev(Math.round(elevationOf(mountain) || demElev));
@@ -304,21 +318,21 @@ export default function SummitView({ mountain, mountains = [], onJump, onClose, 
         for (let i = 0; i < position.count; i++) {
           const x = position.getX(i);
           const z = position.getZ(i);
-          const h = sampleHeight(heights, SIZE / 2 + x / mPerPixel, SIZE / 2 - z / mPerPixel);
+          const h = sampleHeight(heights, SIZE / 2 + x / mPerPixel, SIZE / 2 + z / mPerPixel);
           position.setY(i, h * EXAGGERATION);
         }
         geometry.computeVertexNormals();
 
         const texture = new THREE.CanvasTexture(satCanvas);
         texture.colorSpace = THREE.SRGBColorSpace;
-        texture.anisotropy = 8;
         texture.generateMipmaps = true;
         texture.minFilter = THREE.LinearMipmapLinearFilter;
-        const material = new THREE.MeshStandardMaterial({ map: texture, roughness: 0.95, metalness: 0 });
+        const shading = createTerrainMaterial({ map: texture, normalCanvas: buildNormalCanvas(heights, SIZE, mPerPixel, EXAGGERATION) });
+        const material = shading.material;
         const terrain = new THREE.Mesh(geometry, material);
 
         const scene = new THREE.Scene();
-        scene.fog = new THREE.Fog(0xb9d3e3, worldWidth * 0.25, worldWidth * 0.95);
+        scene.fog = new THREE.FogExp2(0xb9d3e3, 1.75 / (worldWidth * 0.55));
         const skyDome = createSky(worldWidth * 1.4);
         scene.add(skyDome.group);
         scene.background = new THREE.Color(0x0a1426);
@@ -365,6 +379,9 @@ export default function SummitView({ mountain, mountains = [], onJump, onClose, 
           fog: true,
         });
         water.position.y = 0;
+        let minH = Infinity;
+        for (let i = 0; i < heights.length; i += 7) if (heights[i] < minH) minH = heights[i];
+        water.visible = minH < 12; // inland views never see the sea: skip its extra render pass
         scene.add(water);
 
         // Elevation contour at the elevation of the current spot.
@@ -391,9 +408,30 @@ export default function SummitView({ mountain, mountains = [], onJump, onClose, 
         const camera = new THREE.PerspectiveCamera(stateRef.current.fov, 1, 2, worldWidth * 3);
         camera.rotation.order = 'YXZ';
         camera.position.set(summitX, elev * EXAGGERATION + stateRef.current.eye, summitZ);
-        const groundAt = (x, z) => sampleHeight(heights, SIZE / 2 + x / mPerPixel, SIZE / 2 - z / mPerPixel);
+        const groundAt = (x, z) => sampleHeight(heights, SIZE / 2 + x / mPerPixel, SIZE / 2 + z / mPerPixel);
         camera.aspect = window.innerWidth / window.innerHeight;
         camera.updateProjectionMatrix();
+
+        // Forest canopy on green, gentle ground around the viewpoint
+        const maskSize = 512;
+        const maskCanvas = document.createElement('canvas');
+        maskCanvas.width = maskCanvas.height = maskSize;
+        const maskCtx = maskCanvas.getContext('2d', { willReadFrequently: true });
+        maskCtx.drawImage(satCanvas, 0, 0, maskSize, maskSize);
+        const mask = maskCtx.getImageData(0, 0, maskSize, maskSize).data;
+        const greenAt = (x, zz) => {
+          const mx = Math.floor(((x + worldWidth / 2) / worldWidth) * maskSize);
+          const my = Math.floor(((zz + worldWidth / 2) / worldWidth) * maskSize);
+          if (mx < 0 || my < 0 || mx >= maskSize || my >= maskSize) return false;
+          const k = (my * maskSize + mx) * 4;
+          const r = mask[k], g = mask[k + 1], b = mask[k + 2];
+          return g > r * 1.03 && g > b * 1.04 && (r + g + b) / 3 < 160;
+        };
+        const slopeAt = (x, zz) => Math.hypot(groundAt(x + 30, zz) - groundAt(x - 30, zz), groundAt(x, zz + 30) - groundAt(x, zz - 30)) / 60;
+        const forest = createForest({ count: MOBILE ? 4500 : 9000, groundAt, exaggeration: EXAGGERATION, slopeAt, greenAt });
+        forest.scatter(camera.position.x, camera.position.z);
+        scene.add(forest.mesh);
+        let forestAt = { x: camera.position.x, z: camera.position.z };
 
         // Nearby peaks: the 10 closest get full labels, the rest are dots that expand when pointed at.
         const labelData = [];
@@ -406,7 +444,7 @@ export default function SummitView({ mountain, mountains = [], onJump, onClose, 
         nearby.forEach(({ m, d }, rank) => {
           const local = toLocal(m.lat, m.lon);
           const ppx = SIZE / 2 + local.x / mPerPixel;
-          const ppy = SIZE / 2 - local.z / mPerPixel;
+          const ppy = SIZE / 2 + local.z / mPerPixel;
           if (ppx < 0 || ppx >= SIZE || ppy < 0 || ppy >= SIZE) return;
           const h = sampleHeight(heights, ppx, ppy);
           const vec = new THREE.Vector3(local.x, h * EXAGGERATION + 40, local.z);
@@ -458,6 +496,7 @@ export default function SummitView({ mountain, mountains = [], onJump, onClose, 
         renderer.toneMappingExposure = 0.9;
         renderer.shadowMap.enabled = true;
         renderer.shadowMap.type = THREE.PCFShadowMap;
+        renderer.shadowMap.autoUpdate = false; // the sun and terrain are static between sun updates
         renderer.domElement.style.cssText = 'width:100%;height:100%;display:block;touch-action:none;cursor:grab';
         texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
         mountRef.current.appendChild(renderer.domElement);
@@ -573,6 +612,7 @@ export default function SummitView({ mountain, mountains = [], onJump, onClose, 
           sun.color.copy(info.light);
           sun.intensity = info.sun;
           sun.visible = info.sun > 0.01;
+          renderer.shadowMap.needsUpdate = true;
           moonLight.position.copy(info.moonDir).multiplyScalar(worldWidth * 0.8).add(moonLight.target.position);
           moonLight.intensity = info.moonUp ? 0.15 + 0.45 * info.moonFrac * info.night : 0;
           ambient.color.copy(info.zenith).lerp(new THREE.Color(0xffffff), 0.55);
@@ -616,6 +656,7 @@ export default function SummitView({ mountain, mountains = [], onJump, onClose, 
           rec.w = w; rec.h = h;
           return capCtx.getImageData(0, 0, w, h).data;
         };
+        const perf = { sum: 0, n: 0, dpr: renderer.getPixelRatio() };
         const aim = { candId: null, since: 0, lockedId: null, missAt: 0, losCheck: 0 };
         const qInv = new THREE.Quaternion();
         const toVec = new THREE.Vector3();
@@ -642,7 +683,20 @@ export default function SummitView({ mountain, mountains = [], onJump, onClose, 
           }
           sunTimer += dt;
           if (sunTimer >= 1 || stateRef.current.skyDirty) { sunTimer = 0; stateRef.current.skyDirty = false; refreshSun(); }
-          water.material.uniforms.time.value += dt * 0.35;
+          if (water.visible) water.material.uniforms.time.value += dt * 0.35;
+          skyDome.tick(dt);
+
+          // Adaptive resolution: hold a smooth frame rate by trading pixels, not motion
+          perf.sum += dt; perf.n += 1;
+          if (perf.n >= 30) {
+            const avg = perf.sum / perf.n;
+            const maxDpr = stateRef.current.maxDpr || Math.min(window.devicePixelRatio, MOBILE ? 1.75 : 2);
+            let next = perf.dpr;
+            if (avg > 0.027) next = Math.max(0.8, perf.dpr - 0.15);
+            else if (avg < 0.019) next = Math.min(maxDpr, perf.dpr + 0.1);
+            if (!window.__fixedDpr && Math.abs(next - perf.dpr) > 0.01) { perf.dpr = next; renderer.setPixelRatio(next); }
+            perf.sum = 0; perf.n = 0;
+          }
 
           const walk = walkRef.current;
           if (walk) {
@@ -652,7 +706,13 @@ export default function SummitView({ mountain, mountains = [], onJump, onClose, 
             camera.position.z = walk.from.z + (walk.to.z - walk.from.z) * eased;
             let dYaw = ((walk.yaw - walk.yawFrom) % 360 + 540) % 360 - 180;
             stateRef.current.yaw = walk.yawFrom + dYaw * Math.min(1, p * 3);
-            if (p >= 1) { walkRef.current = null; setWalking(false); }
+            if (p >= 1) {
+              walkRef.current = null; setWalking(false);
+              if (Math.hypot(camera.position.x - forestAt.x, camera.position.z - forestAt.z) > 500) {
+                forestAt = { x: camera.position.x, z: camera.position.z };
+                forest.scatter(forestAt.x, forestAt.z);
+              }
+            }
           }
 
           // Keep the eye above the ground (smoothed so slopes don't jitter).
@@ -767,8 +827,9 @@ export default function SummitView({ mountain, mountains = [], onJump, onClose, 
           skyDome.dispose();
           normals.dispose();
           geometry.dispose();
-          material.dispose();
+          shading.dispose();
           texture.dispose();
+          forest.dispose();
           renderer.dispose();
           if (renderer.domElement.parentNode) renderer.domElement.parentNode.removeChild(renderer.domElement);
         };
@@ -849,6 +910,7 @@ export default function SummitView({ mountain, mountains = [], onJump, onClose, 
     const sref = stateRef.current;
     sref.vrFov = sref.fov; sref.fov = 88; sref.vr = true;
     setVr(true); setPanel(null);
+    sref.maxDpr = 1.25;
     rendererRef.current?.setPixelRatio(Math.min(window.devicePixelRatio, 1.25));
     try { await document.documentElement.requestFullscreen?.(); } catch { /* not allowed (iOS Safari) */ }
     try { await screen.orientation?.lock?.('landscape'); } catch { /* not supported */ }
@@ -857,6 +919,7 @@ export default function SummitView({ mountain, mountains = [], onJump, onClose, 
     const sref = stateRef.current;
     sref.vr = false; sref.fov = sref.vrFov || 70;
     setVr(false);
+    sref.maxDpr = undefined;
     rendererRef.current?.setPixelRatio(Math.min(window.devicePixelRatio, MOBILE ? 1.75 : 2));
     if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
     try { screen.orientation?.unlock?.(); } catch { /* ignore */ }

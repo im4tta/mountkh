@@ -56,15 +56,27 @@ const TERRAIN_STYLE = {
       id: 'hillshade',
       type: 'hillshade',
       source: 'hillshadeDem',
-      layout: { visibility: 'none' },
+      layout: { visibility: 'visible' },
       paint: {
-        'hillshade-exaggeration': 0.4,
+        'hillshade-exaggeration': 0.32,
         'hillshade-shadow-color': '#3a2f22',
         'hillshade-highlight-color': '#fff6e5',
       },
     },
   ],
 };
+
+const SKY = {
+  light: {
+    'sky-color': '#6fa8e3', 'sky-horizon-blend': 0.55, 'horizon-color': '#dbe7f2',
+    'horizon-fog-blend': 0.7, 'fog-color': '#d3e0ec', 'fog-ground-blend': 0.4, 'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 11, 0.6, 14, 0],
+  },
+  dark: {
+    'sky-color': '#0b1433', 'sky-horizon-blend': 0.6, 'horizon-color': '#243562',
+    'horizon-fog-blend': 0.7, 'fog-color': '#15214a', 'fog-ground-blend': 0.4, 'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 11, 0.6, 14, 0],
+  },
+};
+const EXAGGERATION = 1.35;
 
 function cssColor(variable, fallback) {
   const name = variable.startsWith('var(') ? variable.slice(4, -1) : variable;
@@ -98,8 +110,13 @@ export default function TerrainView({ mountains, onSelect, theme, focusTarget, o
       zoom: 8.1,
       pitch: 62,
       bearing: -18,
-      maxPitch: 85,
+      maxPitch: 82,
       maxZoom: 16,
+      pixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+      maxTileCacheSize: 700,
+      fadeDuration: 180,
+      renderWorldCopies: false,
+      sky: SKY[theme === 'dark' ? 'dark' : 'light'],
       attributionControl: false,
       antialias: true,
     });
@@ -111,7 +128,7 @@ export default function TerrainView({ mountains, onSelect, theme, focusTarget, o
       if (!map.getStyle() || map.getSource('peaks')) return;
       setStyleReady(true);
       try {
-        if (!map.getTerrain()) map.setTerrain({ source: 'dem', exaggeration: 1.6 });
+        if (!map.getTerrain()) map.setTerrain({ source: 'dem', exaggeration: EXAGGERATION });
         map.addSource('peaks', {
           type: 'geojson',
           data: { type: 'FeatureCollection', features: [] },
@@ -150,7 +167,7 @@ export default function TerrainView({ mountains, onSelect, theme, focusTarget, o
     map.once('style.load', addPeaks);
     const initTimer = setTimeout(initialize, 1200);
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: true, showCompass: true }), 'bottom-right');
-    map.addControl(new maplibregl.TerrainControl({ source: 'dem', exaggeration: 1.6 }), 'bottom-right');
+    map.addControl(new maplibregl.TerrainControl({ source: 'dem', exaggeration: EXAGGERATION }), 'bottom-right');
 
     return () => {
       clearTimeout(initTimer);
@@ -213,22 +230,30 @@ export default function TerrainView({ mountains, onSelect, theme, focusTarget, o
     if (!map || !styleReady) return;
     const apply = () => {
       const isSat = base === 'satellite';
-      ['satellite', 'topo', 'hillshade'].forEach((id) => {
+      ['satellite', 'topo'].forEach((id) => {
         if (!map.getLayer(id)) return;
-        const visible = id === (isSat ? 'satellite' : 'topo');
-        map.setLayoutProperty(id, 'visibility', visible ? 'visible' : 'none');
+        map.setLayoutProperty(id, 'visibility', id === (isSat ? 'satellite' : 'topo') ? 'visible' : 'none');
       });
+      // Relief shading always on: gentle over imagery, stronger over the flat topo map
+      if (map.getLayer('hillshade')) map.setPaintProperty('hillshade', 'hillshade-exaggeration', isSat ? 0.32 : 0.5);
     };
     apply();
     map.once('styledata', apply);
     return () => map.off('styledata', apply);
   }, [base, styleReady]);
 
+  // Atmosphere follows the app theme
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !styleReady) return;
+    try { map.setSky(SKY[theme === 'dark' ? 'dark' : 'light']); } catch { /* style not ready yet */ }
+  }, [theme, styleReady]);
+
   // Fly to a feature selected elsewhere in the app.
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !ready || !focusTarget) return;
-    map.flyTo({ center: [focusTarget.lon, focusTarget.lat], zoom: 12, pitch: 68, duration: 1400, essential: true });
+    map.flyTo({ center: [focusTarget.lon, focusTarget.lat], zoom: 12, pitch: 68, curve: 1.25, speed: 0.9, easing: (x) => 1 - (1 - x) ** 3, essential: true });
   }, [focusTarget, ready]);
 
   const resetView = useCallback(() => {

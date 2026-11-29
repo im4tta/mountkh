@@ -100,6 +100,10 @@ export function createSky(radius) {
     sunGlow: { value: 1 },
     moonDir: { value: new THREE.Vector3(0, -1, 0) },
     moonGlow: { value: 0 },
+    time: { value: 0 },
+    cloudCover: { value: 0.5 },
+    dayK: { value: 1 },
+    cloudTint: { value: new THREE.Color(1, 1, 1) },
   };
   const dome = new THREE.Mesh(
     new THREE.SphereGeometry(radius, 48, 24),
@@ -118,7 +122,12 @@ export function createSky(radius) {
       fragmentShader: /* glsl */`
         uniform vec3 zenith; uniform vec3 horizon; uniform vec3 sunDir; uniform vec3 sunColor;
         uniform float sunGlow; uniform vec3 moonDir; uniform float moonGlow;
+        uniform float time; uniform float cloudCover; uniform float dayK; uniform vec3 cloudTint;
         varying vec3 vDir;
+        float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+        float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
+          return mix(mix(h21(i), h21(i+vec2(1,0)), f.x), mix(h21(i+vec2(0,1)), h21(i+vec2(1,1)), f.x), f.y); }
+        float fbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 5; i++) { s += a * vn(p); p = p * 2.03 + 11.7; a *= 0.5; } return s; }
         void main() {
           vec3 d = normalize(vDir);
           float h = d.y;
@@ -129,6 +138,16 @@ export function createSky(radius) {
           col += sunColor * (pow(s, 6.0) * 0.28 + pow(s, 60.0) * 0.5) * sunGlow;
           float m = max(dot(d, normalize(moonDir)), 0.0);
           col += vec3(0.55, 0.62, 0.8) * pow(m, 40.0) * 0.25 * moonGlow;
+          // Drifting cloud layer: projected onto a plane so clouds shrink toward the horizon
+          if (h > 0.0) {
+            vec2 uv = d.xz / (h + 0.16) * 1.15 + vec2(time * 0.010, time * 0.004);
+            float n = fbm(uv);
+            float dens = smoothstep(0.62 - cloudCover * 0.3, 0.9, n) * smoothstep(0.0, 0.16, h);
+            float lit = fbm(uv + sunDir.xz * 0.12);
+            vec3 base = mix(vec3(0.34, 0.37, 0.45), vec3(0.97, 0.97, 0.99), clamp(0.35 + (n - lit) * 3.0 + 0.4, 0.0, 1.0));
+            vec3 cc = base * cloudTint * (0.14 + 0.86 * dayK);
+            col = mix(col, cc, dens * 0.88);
+          }
           gl_FragColor = vec4(col, 1.0);
           #include <colorspace_fragment>
         }`,
@@ -194,6 +213,8 @@ export function createSky(radius) {
     uniforms.sunDir.value.copy(sunDir);
     uniforms.sunGlow.value = Math.max(0, Math.min(1, (altDeg + 8) / 10));
     uniforms.moonDir.value.copy(moonDir);
+    uniforms.dayK.value = Math.max(0, Math.min(1, (altDeg + 5) / 16));
+    uniforms.cloudTint.value.copy(st.light).lerp(new THREE.Color(1, 1, 1), 0.55);
     uniforms.moonGlow.value = mp.altitude > 0 ? st.night * mi.fraction : 0;
 
     sunSprite.position.copy(sunDir).multiplyScalar(radius * 0.9);
@@ -213,6 +234,7 @@ export function createSky(radius) {
   };
 
   const followCamera = (camera) => group.position.copy(camera.position);
+  const tick = (dt) => { uniforms.time.value += dt; };
 
   const dispose = () => {
     dome.geometry.dispose(); dome.material.dispose();
@@ -221,5 +243,5 @@ export function createSky(radius) {
     moonTex.dispose(); moonSprite.material.dispose();
   };
 
-  return { group, update, followCamera, dispose };
+  return { group, update, followCamera, tick, dispose };
 }
