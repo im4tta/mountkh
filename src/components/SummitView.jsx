@@ -501,6 +501,9 @@ export default function SummitView({ mountain, mountains = [], onJump, onClose, 
         texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
         mountRef.current.appendChild(renderer.domElement);
         rendererRef.current = renderer;
+        renderer.domElement.style.opacity = '0';
+        renderer.domElement.style.transition = 'opacity 700ms ease-out';
+        requestAnimationFrame(() => requestAnimationFrame(() => { renderer.domElement.style.opacity = '1'; }));
         const stereo = new StereoEffect(renderer);
 
         const resize = () => {
