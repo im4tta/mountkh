@@ -208,7 +208,7 @@ export default function DetailPanel({
               <div className="caption-bubble">
                 <div className="text-[1.15rem] font-bold leading-tight">{mountain._name}</div>
                 <p className="mt-1 text-[13px] leading-snug text-[var(--ink-soft)]">{description}</p>
-                <button onClick={onShowOnMap} className="round-btn dark absolute -top-6 right-3 !h-[3.25rem] !w-[3.25rem] ring-[6px] ring-[var(--card)]" aria-label={t('mapView')}><Navigation className="h-5 w-5" /></button>
+                <button onClick={() => onShowOnMap(mountain)} className="round-btn dark absolute -top-6 right-3 !h-[3.25rem] !w-[3.25rem] ring-[6px] ring-[var(--card)]" aria-label={t('mapView')}><Navigation className="h-5 w-5" /></button>
               </div>
             </div>
             <span className="absolute bottom-0.5 right-2 text-[8px] text-white/60">{t('trailImagery')}</span>
@@ -251,7 +251,7 @@ export default function DetailPanel({
             <button onClick={() => onToggleFav(mountain.id)} className={`btn ${isFav ? 'btn-solid' : ''}`}>
               <Heart className={`h-4 w-4 ${isFav ? 'fill-current' : ''}`} /> {isFav ? t('removeFavorite') : t('addFavorite')}
             </button>
-            <button onClick={onShowOnMap} className="btn"><MapIcon className="h-4 w-4" /> {t('mapView')}</button>
+            <button onClick={() => onShowOnMap(mountain)} className="btn"><MapIcon className="h-4 w-4" /> {t('mapView')}</button>
             <button onClick={handleCopyCoords} className="btn"><Copy className="h-4 w-4" /> {t('copyCoords')}</button>
             <button onClick={handleShare} className="btn"><MountainGlyph name="share" className="h-4 w-4" /> {t('share')}</button>
             <button onClick={() => setExportOpen(true)} className="btn"><MountainGlyph name="download" className="h-4 w-4" /> {t('exportPng')}</button>
