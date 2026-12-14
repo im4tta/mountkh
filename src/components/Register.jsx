@@ -102,6 +102,7 @@ function EmptyState({ t, onClear }) {
 export default function Register({
   mountains, favorites, onToggleFav, onSelect, lang, t, onClear,
   skin = 'atlas', scrollRef: externalRef, compact = false, distances = null,
+  title = null,
   pageScrollRef = null, // when set, the list is part of that scroller instead of scrolling on its own
 }) {
   const localRef = useRef(null);
@@ -157,7 +158,7 @@ export default function Register({
         <div ref={listRef} className={`mx-auto max-w-[980px] pb-8 ${skin === 'trail' ? 'px-2' : 'px-5 sm:px-8'}`}>
           {skin === 'trail' ? (
             <div className="sticky top-0 z-10 flex items-center justify-between bg-[color-mix(in_srgb,var(--paper)_92%,transparent)] px-1 py-3 backdrop-blur-md">
-              <h2 className="text-[1.15rem] font-bold">{t('trailAll')}</h2>
+              <h2 className="text-[1.15rem] font-bold">{title ?? t('trailAll')}</h2>
               <span className="rounded-full bg-[var(--card)] px-3 py-1 text-[12px] font-semibold tabular-nums text-[var(--muted)] shadow-sm">{mountains.length.toLocaleString()}</span>
             </div>
           ) : null}

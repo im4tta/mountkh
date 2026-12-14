@@ -1,6 +1,6 @@
 // Display names for the province field. The dataset uses GeoNames-style English
 // spellings, so Khmer labels are keyed on those exact strings.
-const KM = {
+export const PROVINCE_KM = {
   'Khaet Preah Sihanouk': 'ព្រះសីហនុ',
   'Oddar Meanchey': 'ឧត្តរមានជ័យ',
   'Preah Vihear': 'ព្រះវិហារ',
@@ -28,7 +28,7 @@ const KM = {
 
 export function provinceLabel(name, lang) {
   if (!name) return '';
-  if (lang === 'km' && KM[name]) return KM[name];
+  if (lang === 'km' && PROVINCE_KM[name]) return PROVINCE_KM[name];
   return name.replace(/^Khaet\s+/, '').replace(/\s+Province$/, '');
 }
 

@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { peakTiles } from '../lib/peakImage';
 
 /** Fills its (relative, overflow-hidden) parent with satellite imagery centred on the peak. */
-export default function PeakImage({ mountain, z = 16, cols = 3, scale = 1, className = '' }) {
+export default function PeakImage({ mountain, z = 16, cols = 3, scale = 1, className = '', eager = false }) {
   const g = useMemo(() => peakTiles(mountain.lat, mountain.lon, z, cols), [mountain.lat, mountain.lon, z, cols]);
   return (
     <div className={`absolute inset-0 overflow-hidden bg-[linear-gradient(160deg,#3b6b57,#1c3548)] ${className}`} aria-hidden="true">
@@ -19,7 +19,7 @@ export default function PeakImage({ mountain, z = 16, cols = 3, scale = 1, class
             alt=""
             width={256}
             height={256}
-            loading="lazy"
+            loading={eager ? 'eager' : 'lazy'}
             decoding="async"
             draggable={false}
             onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }}

@@ -8,12 +8,17 @@ import ListView from './components/ListView';
 import MapView from './components/MapView';
 import ProvincesView from './components/ProvincesView';
 import ErrorBoundary from './components/ErrorBoundary';
-import { m } from 'motion/react';
+import { m, AnimatePresence } from 'motion/react';
+import Onboarding from './components/Onboarding';
+import SavedView from './components/SavedView';
+import { answer as guideAnswer } from './lib/guide';
+import { copyText } from './lib/utils';
 
 const TerrainView = lazy(() => import('./components/TerrainView'));
 const SummitView = lazy(() => import('./components/SummitView'));
 const HikeView = lazy(() => import('./components/HikeView'));
 const ProfileView = lazy(() => import('./components/ProfileView'));
+const GuideView = lazy(() => import('./components/GuideView'));
 import { useHikeRecorder } from './hooks/useHikeRecorder';
 import { peaksPassed, MIN_SAVE_M } from './lib/hiking';
 import DetailPanel from './components/DetailPanel';
@@ -62,6 +67,9 @@ export default function App() {
   const [hikes, setHikes] = useLocalStorage('mountkh_hikes_v1', []);
   const [bagged, setBagged] = useLocalStorage('mountkh_bagged_v1', {});
   const [pendingHike, setPendingHike] = useState(null);
+  const [onboarded, setOnboarded] = useLocalStorage('mountkh_onboarded_v1', false);
+  const [chat, setChat] = useState([]); // guide conversation, kept for the session only
+  const [guideBusy, setGuideBusy] = useState(false);
   const rec = useHikeRecorder();
 
   const t = useCallback((key) => I18N[lang]?.[key] ?? I18N.en[key] ?? key, [lang]);
@@ -115,6 +123,7 @@ export default function App() {
     () => mountainsRaw.slice().sort((a, b) => (elevationOf(b) || 0) - (elevationOf(a) || 0)).slice(0, 8),
     [mountainsRaw]
   );
+  const mountainsById = useMemo(() => new Map(mountainsRaw.map((x) => [String(x.id), x])), [mountainsRaw]);
   const provinces = useMemo(() => [...new Set(mountainsRaw.map((m) => m.province).filter(Boolean))].sort(), [mountainsRaw]);
   const highest = useMemo(() => mountainsRaw.reduce((max, m) => Math.max(max, elevationOf(m) || 0), 0), [mountainsRaw]);
   const withElevCount = useMemo(() => mountainsRaw.filter((m) => (elevationOf(m) || 0) > 0).length, [mountainsRaw]);
@@ -149,6 +158,46 @@ export default function App() {
     );
   }, [myPos, t]);
   const toggleNear = useCallback(() => changeSort(sort === 'near' ? 'elev-desc' : 'near'), [changeSort, sort]);
+
+  // One-off position fix (map locate button, guide questions). Resolves null on failure.
+  const locate = useCallback(() => new Promise((resolve) => {
+    if (!navigator.geolocation) { setToast(t('nearFail')); resolve(null); return; }
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => { const p = { lat: pos.coords.latitude, lon: pos.coords.longitude, at: Date.now() }; setLocating(false); setMyPos(p); resolve(p); },
+      () => { setLocating(false); setToast(t('nearFail')); resolve(null); },
+      { enableHighAccuracy: false, timeout: 12000, maximumAge: 60000 },
+    );
+  }), [t]);
+
+  const askGuide = useCallback(async (question) => {
+    setView('guide');
+    setDetailOpen(false);
+    const now = Date.now();
+    setChat((c) => [...c, { id: `u${now}`, role: 'user', text: question, at: now }]);
+    setGuideBusy(true);
+    let res = guideAnswer(question, { mountains: mountainsRaw, myPos });
+    if (res.needsLocation) {
+      const p = await locate();
+      res = p ? guideAnswer(question, { mountains: mountainsRaw, myPos: p }) : { key: 'gNeedLoc', vars: {}, peaks: [] };
+    }
+    await new Promise((r) => setTimeout(r, 350)); // a beat so the reply reads as a reply
+    setGuideBusy(false);
+    setChat((c) => [...c, {
+      id: `g${Date.now()}`, role: 'guide', at: Date.now(), key: res.key, vars: res.vars || {},
+      peakIds: (res.peaks || []).filter((p) => !res.peak).map((p) => p.id),
+      dists: (res.peaks || []).map((p) => p._dist ?? null),
+      peakId: res.peak?.id ?? null,
+    }]);
+  }, [mountainsRaw, myPos, locate]);
+
+  const sharePeak = useCallback(async (mt) => {
+    const url = `${location.origin}${location.pathname}#m/${mt.id}`;
+    try {
+      if (navigator.share) { await navigator.share({ title: `${mt._name} · MountKH`, url }); return; }
+    } catch (e) { if (e?.name === 'AbortError') return; }
+    if (await copyText(url)) setToast(t('linkCopied'));
+  }, [t]);
 
   const goHome = useCallback(() => {
     clearFilters();
@@ -280,7 +329,7 @@ export default function App() {
         filtersOpen={filtersOpen} onToggleFilters={() => setFiltersOpen((v) => !v)}
         filterCount={filterCount} onClearFilters={clearFilters}
         onShuffle={shuffle} t={t}
-        hideMobile={trailHome || view === 'hike' || view === 'me'}
+        hideMobile={trailHome || ['hike', 'me', 'guide', 'saved', 'map'].includes(view)}
       />
 
       <FilterPanel
@@ -294,8 +343,8 @@ export default function App() {
         onClear={clearFilters} filterCount={filterCount}
       />
 
-      {!['provinces', 'hike', 'me'].includes(view) && (
-        <div className={trailHome ? 'max-md:hidden' : ''}><StatsBar
+      {!['provinces', 'hike', 'me', 'guide', 'saved'].includes(view) && (
+        <div className={trailHome || view === 'map' ? 'max-md:hidden' : ''}><StatsBar
           total={mountainsRaw.length} showing={filtered.length} search={search.trim()} provider={provider}
           province={province} onClearProvince={() => setProvince('')} lang={lang} t={t}
         /></div>
@@ -316,6 +365,9 @@ export default function App() {
             onSummit={showSummit} onProvinces={() => setView('provinces')}
             sort={sort} onNear={toggleNear} nearBusy={locating} filterCount={filterCount} onToggleFilters={() => setFiltersOpen((v) => !v)}
             onMenu={() => setSidebarOpen(true)} onToggleTheme={toggleTheme} onToggleLang={() => setLang((l) => (l === 'km' ? 'en' : 'km'))} theme={theme}
+            allMountains={mountainsRaw} province={province}
+            onPickProvince={(p) => { setProvince(p); setActiveTab('all'); }}
+            onAsk={askGuide} onOpenMe={() => setView('me')} onStartHike={startHike} onShare={sharePeak}
           />
         ) : view === 'provinces' ? (
           <ProvincesView
@@ -340,10 +392,22 @@ export default function App() {
               lang={lang} t={t}
             />
           </Suspense>
+        ) : view === 'guide' ? (
+          <Suspense fallback={null}>
+            <GuideView
+              messages={chat} busy={guideBusy} onAsk={askGuide} onNew={() => setChat([])}
+              onMenu={() => setSidebarOpen(true)} mountains={mountainsRaw} byId={mountainsById}
+              onSelect={showDetail} onStartHike={startHike} onSummit={showSummit} lang={lang} t={t}
+            />
+          </Suspense>
+        ) : view === 'saved' ? (
+          <SavedView mountains={mountainsRaw} favorites={favorites} onToggleFav={toggleFav} onSelect={showDetail} lang={lang} t={t} />
         ) : view === 'map' ? (
           <MapView
             mountains={filtered} provider={provider} onProviderChange={setProvider}
-            onSelect={showDetail} theme={theme} focusTarget={mapFocus} t={t} myPos={myPos}
+            onSelect={showDetail} theme={theme} focusTarget={mapFocus} t={t} myPos={myPos} lang={lang}
+            search={search} onSearch={setSearch} activeTab={activeTab} onTabChange={setActiveTab}
+            onLocate={locate} locating={locating} onTerrain={() => setView('terrain')}
           />
         ) : (
           <Suspense fallback={<div className="grid h-full place-items-center bg-[var(--paper)]"><div className="text-xs font-semibold text-[var(--muted)]">Loading 3D terrain…</div></div>}>
@@ -372,7 +436,14 @@ export default function App() {
         favoritesCount={favorites.length} t={t} lang={lang}
         homeSkin={homeSkin} onHomeSkin={setHomeSkin}
         provider={provider} onProviderChange={setProvider}
+        theme={theme} onToggleTheme={toggleTheme}
       />
+
+      <AnimatePresence>
+        {!onboarded && !loading && mountainsRaw.length > 0 && (
+          <Onboarding key="onb" mountains={mountainsRaw} onDone={() => setOnboarded(true)} lang={lang} onToggleLang={() => setLang((l) => (l === 'km' ? 'en' : 'km'))} t={t} />
+        )}
+      </AnimatePresence>
 
       {summitMountain && (
         <Suspense fallback={<div className="fixed inset-0 z-[1100] grid place-items-center bg-[#0d1512] text-xs text-white">Loading summit view…</div>}>
