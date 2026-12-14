@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Menu, Map as MapIcon, List, Search, Moon, Sun, Shuffle, SlidersHorizontal, X, Home, MapPin, Heart, LayoutGrid, LocateFixed, Loader2, Footprints, UserRound } from 'lucide-react';
+import { Menu, Map as MapIcon, List, Search, Moon, Sun, Shuffle, SlidersHorizontal, X, Home, MapPin, Heart, LayoutGrid, LocateFixed, Loader2, Footprints, UserRound, Sparkles, Bookmark, Plus } from 'lucide-react';
 import { m } from 'motion/react';
 import MountainGlyph from './MountainGlyph';
 
@@ -27,6 +27,8 @@ export default function Header({
     ['map', t('mapView'), <MapIcon className="h-4 w-4" />],
     ['terrain', t('terrainView') || '3D', <MountainGlyph name="mountain" className="h-4 w-4" />],
     ['hike', t('navHike'), <Footprints className="h-4 w-4" />],
+    ['guide', t('navGuide'), <Sparkles className="h-4 w-4" />],
+    ['saved', t('navSaved'), <Bookmark className="h-4 w-4" />],
     ['me', t('navMe'), <UserRound className="h-4 w-4" />],
   ];
 
@@ -159,22 +161,26 @@ export default function Header({
       </div>
     </header>
     <nav className="tabbar md:hidden" aria-label={t('viewLabel') || 'View'}>
-      {[
-        ['home', t('navHome'), <Home className="h-[22px] w-[22px]" />, view === 'list' || view === 'provinces', () => { if (activeTab === 'favorites') onTabChange('all'); onViewChange('list'); }],
-        ['map', t('mapView'), <MapIcon className="h-[22px] w-[22px]" />, view === 'map', () => onViewChange('map')],
-        ['hike', t('navHike'), <Footprints className="h-[22px] w-[22px]" />, view === 'hike', () => onViewChange('hike')],
-        ['terrain', t('nav3d'), <MountainGlyph name="mountain" className="h-[22px] w-[22px]" />, view === 'terrain', () => onViewChange('terrain')],
-        ['me', t('navMe'), <UserRound className="h-[22px] w-[22px]" />, view === 'me', () => onViewChange('me')],
-      ].map(([key, label, icon, active, go]) => (
-        <button key={key} onClick={go} aria-current={active ? 'page' : undefined} className="tabbar-item">
-          <span className="ic">
-            {active && <m.span layoutId="tabbar-pill" className="tabbar-pill" transition={{ type: 'spring', stiffness: 520, damping: 36 }} />}
-            <span className="ic-glyph">{icon}</span>
-            {key === 'hike' && recStatus !== 'idle' && <span className={`tabbar-rec ${recStatus === 'recording' ? 'is-live' : ''}`} aria-hidden="true" />}
-          </span>
-          <span className="sr-only">{label}{key === 'hike' && recStatus !== 'idle' ? ` · ${t(recStatus === 'recording' ? 'hikeRecording' : 'hikePaused')}` : ''}</span>
-        </button>
-      ))}
+      <div className="gw-pill">
+        {[
+          ['home', t('navHome'), <Home className="h-[22px] w-[22px]" />, view === 'list' || view === 'provinces', () => { if (activeTab === 'favorites') onTabChange('all'); onViewChange('list'); }],
+          ['guide', t('navGuide'), <Sparkles className="h-[22px] w-[22px]" />, view === 'guide', () => onViewChange('guide')],
+          ['map', t('navPlace'), <MapPin className="h-[22px] w-[22px]" />, view === 'map' || view === 'terrain', () => onViewChange('map')],
+          ['saved', t('navSaved'), <Bookmark className="h-[22px] w-[22px]" />, view === 'saved', () => onViewChange('saved')],
+        ].map(([key, label, icon, active, go]) => (
+          <button key={key} onClick={go} aria-current={active ? 'page' : undefined} aria-label={label} className="tabbar-item">
+            <span className="ic">
+              {active && <m.span layoutId="tabbar-pill" className="tabbar-pill" transition={{ type: 'spring', stiffness: 520, damping: 38 }} />}
+              <span className="ic-glyph">{icon}{active && <span className="max-w-[5.5rem] truncate" aria-hidden="true">{label}</span>}</span>
+            </span>
+          </button>
+        ))}
+      </div>
+      <button onClick={() => onViewChange('hike')} className="gw-fab" aria-current={view === 'hike' ? 'page' : undefined}
+        aria-label={recStatus !== 'idle' ? `${t('navHike')} · ${t(recStatus === 'recording' ? 'hikeRecording' : 'hikePaused')}` : t('navNewHike')}>
+        {recStatus !== 'idle' ? <Footprints className="h-6 w-6" /> : <Plus className="h-7 w-7" strokeWidth={2.2} />}
+        {recStatus !== 'idle' && <span className={`tabbar-rec ${recStatus === 'recording' ? 'is-live' : ''}`} aria-hidden="true" />}
+      </button>
     </nav>
     </>
   );

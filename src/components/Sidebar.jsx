@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { X, Info, Users, Smartphone, Download, Map as MapIcon, Globe2 } from 'lucide-react';
+import { X, Info, Users, Smartphone, Download, Map as MapIcon, Globe2, Moon, Sun } from 'lucide-react';
 import { COUNTRY_META } from '../lib/utils';
 import MountainGlyph from './MountainGlyph';
 import { ELEVATION_CATALOG } from '../lib/elevation';
@@ -15,7 +15,7 @@ function Section({ title, children }) {
 
 export default function Sidebar({
   open, onClose, total, highest, withElev, favoritesCount,
-  t, lang, provider, onProviderChange, homeSkin, onHomeSkin,
+  t, lang, provider, onProviderChange, homeSkin, onHomeSkin, theme, onToggleTheme,
 }) {
   const [installVisible, setInstallVisible] = useState(false);
   const deferredPrompt = useRef(null);
@@ -54,6 +54,12 @@ export default function Sidebar({
             <h2 className="serif mt-2 text-2xl font-bold leading-tight">{t('aboutTitle')}</h2>
             <p className="mt-2 text-[12px] leading-relaxed text-[var(--ink-soft)]">{t('aboutBody')}</p>
           </div>
+
+          {onToggleTheme && (
+            <button onClick={onToggleTheme} className="flex min-h-12 w-full items-center gap-3 rounded-2xl bg-[var(--paper-2)] px-4 text-left text-[14px] font-semibold">
+              {theme === 'dark' ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}{t('toggleTheme')}
+            </button>
+          )}
 
           <div className="grid grid-cols-2 gap-x-6 gap-y-4 border-y border-[var(--rule)] py-5">
             {[
