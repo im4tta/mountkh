@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { LocateFixed, Loader2, Clock, TrendingUp, Route as RouteIcon, Navigation, ShieldAlert, Footprints } from 'lucide-react';
+import { LocateFixed, Loader2, Clock, TrendingUp, Route as RouteIcon, Navigation, ShieldAlert, Footprints, Spline } from 'lucide-react';
 import ElevationProfile from './ElevationProfile';
 import { elevationProfile } from '../lib/elevation';
 import { haversine } from '../lib/utils';
@@ -20,7 +20,7 @@ function Stat({ icon, label, value }) {
 }
 
 /** Straight-line plan from the user's position to this peak: distance, bearing, profile, time, difficulty. */
-export default function HikePlan({ mountain, onStartHike, t, lang }) {
+export default function HikePlan({ mountain, onStartHike, onShowTrail, t, lang }) {
   const [state, setState] = useState({ phase: 'idle' }); // idle | locating | ready | error
   const abort = useRef(null);
 
@@ -99,6 +99,10 @@ export default function HikePlan({ mountain, onStartHike, t, lang }) {
 
       {s.phase !== 'ready' && (
         <button onClick={() => onStartHike(mountain)} className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-[var(--rule-strong)] text-[13px] font-semibold"><Footprints className="h-4 w-4" />{t('hikeStartHere')}</button>
+      )}
+
+      {onShowTrail && (
+        <button onClick={() => onShowTrail(mountain)} className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-[#0c0c0d] text-[13px] font-semibold text-white dark:bg-white dark:text-[#0c0c0d]"><Spline className="h-4 w-4" />{t('routeTrail3d')}</button>
       )}
 
       <div className="mt-3 flex gap-2 rounded-2xl bg-[var(--rust-soft)] p-3 text-[11px] leading-relaxed text-[var(--ink-soft)]">

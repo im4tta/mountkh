@@ -19,6 +19,7 @@ const SummitView = lazy(() => import('./components/SummitView'));
 const HikeView = lazy(() => import('./components/HikeView'));
 const ProfileView = lazy(() => import('./components/ProfileView'));
 const GuideView = lazy(() => import('./components/GuideView'));
+const RouteView = lazy(() => import('./components/RouteView'));
 import { useHikeRecorder } from './hooks/useHikeRecorder';
 import { peaksPassed, MIN_SAVE_M } from './lib/hiking';
 import DetailPanel from './components/DetailPanel';
@@ -70,6 +71,7 @@ export default function App() {
   const [onboarded, setOnboarded] = useLocalStorage('mountkh_onboarded_v1', false);
   const [chat, setChat] = useState([]); // guide conversation, kept for the session only
   const [guideBusy, setGuideBusy] = useState(false);
+  const [routeSpec, setRouteSpec] = useState(null); // 3D trail view: { kind: 'trail', peak } | { kind: 'hike', hike }
   const rec = useHikeRecorder();
 
   const t = useCallback((key) => I18N[lang]?.[key] ?? I18N.en[key] ?? key, [lang]);
@@ -379,6 +381,7 @@ export default function App() {
             <HikeView
               rec={rec} mountains={mountainsRaw} pending={pendingHike}
               onFinish={finishHike} onSave={saveHike} onDiscard={() => setPendingHike(null)}
+              onView3d={(h) => setRouteSpec({ kind: 'hike', hike: h })}
               lang={lang} t={t}
             />
           </Suspense>
@@ -389,6 +392,7 @@ export default function App() {
               onDeleteHike={(id) => setHikes((prev) => prev.filter((h) => h.id !== id))}
               onOpenPeak={showDetail}
               onShowSaved={() => { setActiveTab('favorites'); setView('list'); }}
+              onView3d={(h) => setRouteSpec({ kind: 'hike', hike: h })}
               lang={lang} t={t}
             />
           </Suspense>
@@ -427,6 +431,7 @@ export default function App() {
         onToggleFav={toggleFav} t={t} lang={lang} theme={theme}
         onShowOnMap={showOnMap} onShowSummit={showSummit} onToast={showToast}
         onStartHike={startHike} onToggleBagged={toggleBagged}
+        onShowTrail={(m) => { setDetailOpen(false); setRouteSpec({ kind: 'trail', peak: m }); }}
         isBagged={detailMountain ? !!bagged[String(detailMountain.id)] : false}
       />
 
@@ -453,6 +458,14 @@ export default function App() {
             onDetails={(m) => { setSummitMountain(null); showDetail(m); }}
             onClose={() => setSummitMountain(null)} t={t}
           />
+        </Suspense>
+      )}
+
+      {routeSpec && (
+        <Suspense fallback={<div className="fixed inset-0 z-[1150] grid place-items-center bg-[#0d1410] text-xs text-white">…</div>}>
+          <ErrorBoundary resetKey={routeSpec}>
+            <RouteView spec={routeSpec} onClose={() => setRouteSpec(null)} lang={lang} t={t} />
+          </ErrorBoundary>
         </Suspense>
       )}
 

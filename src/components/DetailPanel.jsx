@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import {
   X, Heart, ExternalLink, Copy, Map as MapIcon,
-  Check, Loader2, AlertCircle, ChevronLeft, MapPin, Navigation,
+  Check, Loader2, AlertCircle, ChevronLeft, MapPin, Navigation, Footprints,
 } from 'lucide-react';
 import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
 import L from 'leaflet';
@@ -37,7 +37,7 @@ function Fact({ label, value, mono }) {
 
 export default function DetailPanel({
   mountain, open, onClose, isFav, onToggleFav,
-  t, lang, theme, onShowOnMap, onShowSummit, onToast, onStartHike, isBagged, onToggleBagged,
+  t, lang, theme, onShowOnMap, onShowSummit, onToast, onStartHike, isBagged, onToggleBagged, onShowTrail,
 }) {
   // Drag the header down to dismiss the bottom sheet (phones only).
   const startSheetDrag = (e) => {
@@ -225,7 +225,7 @@ export default function DetailPanel({
 
           <ElevationGauge elev={elev} t={t} />
 
-          <HikePlan mountain={mountain} onStartHike={onStartHike} t={t} lang={lang} />
+          <HikePlan mountain={mountain} onStartHike={onStartHike} onShowTrail={onShowTrail} t={t} lang={lang} />
 
           <ElevationSources mountain={mountain} listed={elev} t={t} />
 
@@ -256,6 +256,7 @@ export default function DetailPanel({
             <button onClick={handleShare} className="btn"><MountainGlyph name="share" className="h-4 w-4" /> {t('share')}</button>
             <button onClick={() => setExportOpen(true)} className="btn"><MountainGlyph name="download" className="h-4 w-4" /> {t('exportPng')}</button>
             <button onClick={() => onShowSummit(mountain)} className="btn btn-solid"><MountainGlyph name="mountain" className="h-4 w-4" /> {t('summitView')}</button>
+            {onShowTrail && <button onClick={() => onShowTrail(mountain)} className="btn btn-solid"><Footprints className="h-4 w-4" /> {t('routeTrail3d')}</button>}
             <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${mountain.lat},${mountain.lon}`)}`} target="_blank" rel="noopener noreferrer" className="btn">
               <ExternalLink className="h-4 w-4" /> {t('googleMaps')}
             </a>

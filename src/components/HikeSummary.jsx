@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Check, Download, Trash2 } from 'lucide-react';
+import { Check, Download, Trash2, Spline } from 'lucide-react';
 import HikeMap from './HikeMap';
 import ElevationProfile from './ElevationProfile';
 import { trackProfile, peaksPassed, formatDuration, formatKm, MIN_SAVE_M } from '../lib/hiking';
@@ -28,7 +28,7 @@ export function HikeStats({ hike, lang, t }) {
 }
 
 /** Detail of one hike (used for the just-finished hike and for saved hikes). */
-export function HikeDetail({ hike, lang, t, mountains, children }) {
+export function HikeDetail({ hike, lang, t, mountains, children, onView3d }) {
   const profile = useMemo(() => trackProfile(hike.points), [hike]);
   const passed = useMemo(() => peaksPassed(hike.points, mountains || [], 80), [hike, mountains]);
   const target = hike.target?.id != null ? (mountains || []).find((m) => String(m.id) === String(hike.target.id)) : null;
@@ -44,18 +44,21 @@ export function HikeDetail({ hike, lang, t, mountains, children }) {
         </div>
       )}
       <button onClick={() => downloadGpx(hike, t('hikeFreeName'))} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-[var(--rule-strong)] text-[13px] font-semibold"><Download className="h-4 w-4" />{t('hikeGpx')}</button>
+      {onView3d && hike.points?.length > 1 && (
+        <button onClick={() => onView3d(hike)} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#0c0c0d] text-[14px] font-semibold text-white dark:bg-white dark:text-[#0c0c0d]"><Spline className="h-4 w-4" />{t('routeView3d')}</button>
+      )}
       {children}
     </div>
   );
 }
 
-export default function HikeSummary({ hike, mountains, lang, t, onSave, onDiscard }) {
+export default function HikeSummary({ hike, mountains, lang, t, onSave, onDiscard, onView3d }) {
   const tooShort = hike.distance < MIN_SAVE_M;
   return (
     <div className="mx-auto max-w-xl px-4 pb-8 pt-5">
       <h2 className="serif text-2xl font-bold">{t('hikeSummary')}</h2>
       <p className="mb-4 text-[13px] text-[var(--muted)]">{hike.target?.name || t('hikeFreeName')}</p>
-      <HikeDetail hike={hike} lang={lang} t={t} mountains={mountains}>
+      <HikeDetail hike={hike} lang={lang} t={t} mountains={mountains} onView3d={onView3d}>
         {tooShort && <p className="text-center text-[12px] text-[var(--rust)]">{t('hikeTooShort')}</p>}
         <div className="flex gap-2 pt-1">
           <button onClick={() => { if (tooShort || window.confirm(t('hikeDiscardConfirm'))) onDiscard(); }} className="flex min-h-12 items-center justify-center gap-2 rounded-full border border-[var(--rule-strong)] px-5 text-[14px] font-semibold"><Trash2 className="h-4 w-4" />{t('hikeDiscard')}</button>
