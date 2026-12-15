@@ -81,7 +81,9 @@ function PeakLayer({ mountains, onSelect, selectedId, onVisible }) {
 
 function FlyController({ target }) {
   const map = useMap();
-  useEffect(() => { if (target) map.flyTo([target.lat, target.lon], Math.max(map.getZoom(), target.zoom || 12), { duration: 0.9 }); }, [target, map]);
+  useEffect(() => {
+    if (target && Number.isFinite(target.lat) && Number.isFinite(target.lon)) map.flyTo([target.lat, target.lon], Math.max(map.getZoom(), target.zoom || 12), { duration: 0.9 });
+  }, [target, map]);
   return null;
 }
 

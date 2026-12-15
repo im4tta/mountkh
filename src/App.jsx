@@ -225,7 +225,7 @@ export default function App() {
   const showOnMap = useCallback((m) => {
     setDetailOpen(false);
     setView('map');
-    setMapFocus({ lat: m.lat, lon: m.lon, id: m.id, at: Date.now() });
+    if (Number.isFinite(m?.lat) && Number.isFinite(m?.lon)) setMapFocus({ lat: m.lat, lon: m.lon, id: m.id, at: Date.now() });
   }, []);
 
   const showSummit = useCallback((m) => {
