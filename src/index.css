@@ -700,6 +700,8 @@ html[lang="km"] [class*="tracking-"] { letter-spacing: 0 !important; }
 .wp-go .wp-ic, .wp-chip.wp-go { background: #2f9e6a; border-radius: 9px; }
 .wp-label { padding: 2px 8px; border-radius: 999px; font: 600 11px var(--font-sans); color: #fff; white-space: nowrap; box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35); }
 .wp-nolabel .wp-label { display: none; }
+.wp-pin .wp-ic, .wp-chip.wp-pin { background: #f4f1ea; color: #0b0f0c; border-radius: 999px; border-color: #0b0f0c; }
+.wp-pin .wp-label { background: #f4f1ea; color: #0b0f0c; }
 .wp-hazard .wp-label { background: #b8372d; } .wp-water .wp-label { background: #2558c4; } .wp-go .wp-label { background: #24804f; }
 .wordmark { font-family: "DM Serif Display", "Noto Serif Khmer", Georgia, serif; letter-spacing: -0.01em; }
 /* Discover card: the bottom panel is cut around the round menu button */

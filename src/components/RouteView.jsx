@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import { X, Crosshair, Spline, TriangleAlert, Droplet, MapPin, Loader2, Grid3x3, Check } from 'lucide-react';
+import { X, Crosshair, Spline, TriangleAlert, Droplet, MapPin, Loader2, Grid3x3, Check, Bookmark } from 'lucide-react';
 import { TERRAIN_STYLE, SKY, EXAGGERATION } from '../lib/terrainStyle';
 import { resample, analyzeRoute, detectRidges } from '../lib/routeAnalysis';
 import { fetchOsmArea, findSummitTrail, waterAlong, riverCrossings } from '../lib/osmTrails';
@@ -20,6 +20,7 @@ const KIND = {
   river: { tone: 'hazard', svg: '<path d="M3 9c3-2 6 2 9 0s6 2 9 0M3 15c3-2 6 2 9 0s6 2 9 0"/>' },
   steep: { tone: 'hazard', svg: '<path d="M3 20h18L13 6l-3 5-2-2z"/><path d="M12 13v2m0 2.5v.5"/>' },
   ridge: { tone: 'hazard', svg: '<path d="M2 19l7-11 4 6 3-4 6 9z"/>' },
+  pin: { tone: 'pin', svg: '<path d="M12 21s-6-5.4-6-10.5a6 6 0 0 1 12 0C18 15.6 12 21 12 21z"/><circle cx="12" cy="10.5" r="2"/>' },
 };
 const svgIcon = (kind, size = 15) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${KIND[kind].svg}</svg>`;
 
@@ -55,8 +56,12 @@ export default function RouteView({ spec, onClose, lang, t }) {
   const [data, setData] = useState(null); // { analysis, waypoints }
   const [ridges, setRidges] = useState([]);
   const [show, setShow] = useState({ colors: true, hazards: true, water: true, grid: true });
-  const title = spec.kind === 'trail' ? spec.peak._name : (spec.hike.target?.name || t('hikeFreeName'));
-  const place = spec.kind === 'trail' ? provinceLabel(spec.peak.province, lang) : new Date(spec.hike.startedAt).toLocaleDateString(lang === 'km' ? 'km-KH' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  const [saved, setSaved] = useState(!!spec.saved);
+  const dateFmt = (ms) => new Date(ms).toLocaleDateString(lang === 'km' ? 'km-KH' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  const title = spec.kind === 'trail' ? spec.peak._name : spec.kind === 'file' ? spec.route.name : (spec.hike.target?.name || t('hikeFreeName'));
+  const place = spec.kind === 'trail' ? provinceLabel(spec.peak.province, lang)
+    : spec.kind === 'file' ? `${t('routeImported')} · ${String(spec.route.format || '').toUpperCase()}${spec.route.startedAt ? ` · ${dateFmt(spec.route.startedAt)}` : ''}`
+      : dateFmt(spec.hike.startedAt);
 
   // ---- build the route ----
   useEffect(() => {
@@ -70,7 +75,7 @@ export default function RouteView({ spec, onClose, lang, t }) {
           if (tr.reason) { setStatus('noTrail'); return; }
           coords = tr.coords;
         } else {
-          coords = spec.hike.points;
+          coords = spec.kind === 'file' ? spec.route.points : spec.hike.points;
         }
         const pts = await fillElevations(resample(coords, 25));
         if (ctrl.signal.aborted) return;
@@ -88,6 +93,12 @@ export default function RouteView({ spec, onClose, lang, t }) {
           area = await fetchOsmArea(c.lat, c.lon, radius, ctrl.signal).catch(() => null);
         }
         if (area) wps.push(...waterAlong(area, P), ...riverCrossings(area, P));
+        // the file's own named waypoints, when they lie on the route
+        for (const w of spec.kind === 'file' ? spec.route.waypoints || [] : []) {
+          let bi = -1, bd = 300;
+          for (let k = 0; k < P.length; k += 2) { const d = haversine(w.lat, w.lon, P[k].lat, P[k].lon); if (d < bd) { bd = d; bi = k; } }
+          if (bi >= 0) wps.push({ kind: 'pin', i: bi, name: w.name || null });
+        }
         if (ctrl.signal.aborted) return;
         setData({ analysis, waypoints: wps, osm: !!area });
         setStatus('ready');
@@ -304,6 +315,12 @@ export default function RouteView({ spec, onClose, lang, t }) {
           <h2 className="truncate text-[22px] font-bold leading-tight md:text-[28px]">{title}</h2>
         </div>
         <span className="pointer-events-auto hidden h-12 items-center gap-2 rounded-2xl border border-white/15 bg-[rgba(18,22,19,0.55)] px-4 text-[14px] backdrop-blur-md sm:flex"><MapPin className="h-4 w-4" />{place}</span>
+        {spec.onSave && status === 'ready' && (
+          <button onClick={() => { if (!saved) { spec.onSave(); setSaved(true); } }} disabled={saved}
+            className="pointer-events-auto flex h-12 shrink-0 items-center gap-2 rounded-2xl bg-white px-4 text-[14px] font-semibold text-[#0b0f0c] disabled:bg-[rgba(18,22,19,0.55)] disabled:text-white disabled:backdrop-blur-md">
+            {saved ? <Check className="h-4 w-4" /> : <Bookmark className="h-4 w-4" />}<span className="max-sm:sr-only">{saved ? t('routeSaved') : t('routeSave')}</span>
+          </button>
+        )}
         <button onClick={onClose} className="pointer-events-auto grid h-12 w-12 shrink-0 place-items-center rounded-2xl border border-white/15 bg-[rgba(18,22,19,0.55)] backdrop-blur-md" aria-label={t('close')}><X className="h-5 w-5" /></button>
       </div>
 
