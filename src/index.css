@@ -691,6 +691,16 @@ html[lang="km"] [class*="tracking-"] { letter-spacing: 0 !important; }
 .leaflet-tooltip.route-tip::before { display: none; }
 .gw-map .leaflet-bottom.leaflet-left { bottom: 4.75rem; }
 .gw-map .leaflet-control-attribution { border-radius: 8px 8px 8px 0; font-size: 10px; }
+.wp { display: flex; flex-direction: column; align-items: center; gap: 5px; background: none; border: 0; padding: 0; cursor: pointer; }
+.wp-ic, .wp-chip { display: grid; place-items: center; flex: none; width: 30px; height: 30px; color: #fff; border: 2px solid rgba(255, 255, 255, 0.92); box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45); }
+.wp-chip { width: 34px; height: 34px; box-shadow: none; }
+.wp-hazard .wp-ic, .wp-chip.wp-hazard { background: #d4453a; border-radius: 6px; transform: rotate(45deg) scale(0.86); }
+.wp-hazard .wp-ic svg, .wp-chip.wp-hazard svg { transform: rotate(-45deg); }
+.wp-water .wp-ic, .wp-chip.wp-water { background: #2f6fe4; border-radius: 999px; }
+.wp-go .wp-ic, .wp-chip.wp-go { background: #2f9e6a; border-radius: 9px; }
+.wp-label { padding: 2px 8px; border-radius: 999px; font: 600 11px var(--font-sans); color: #fff; white-space: nowrap; box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35); }
+.wp-nolabel .wp-label { display: none; }
+.wp-hazard .wp-label { background: #b8372d; } .wp-water .wp-label { background: #2558c4; } .wp-go .wp-label { background: #24804f; }
 .wordmark { font-family: "DM Serif Display", "Noto Serif Khmer", Georgia, serif; letter-spacing: -0.01em; }
 /* Discover card: the bottom panel is cut around the round menu button */
 .notch-panel {

@@ -50,7 +50,7 @@ function TargetPicker({ mountains, onPick, t }) {
 }
 
 /** Record a hike: start, live stats and map, compass to the target peak, finish. */
-export default function HikeView({ rec, mountains, pending, onFinish, onSave, onDiscard, lang, t }) {
+export default function HikeView({ rec, mountains, pending, onFinish, onSave, onDiscard, onView3d, lang, t }) {
   const { status, live, target, error, draft } = rec;
   const [heading, setHeading] = useState(null);
   const [compassState, setCompassState] = useState('off'); // off | on | denied | unsupported
@@ -63,7 +63,7 @@ export default function HikeView({ rec, mountains, pending, onFinish, onSave, on
     setCompassState(res === 'granted' ? 'on' : res);
   };
 
-  if (pending) return <div className="scroll-area h-full overflow-y-auto"><HikeSummary hike={pending} mountains={mountains} lang={lang} t={t} onSave={onSave} onDiscard={onDiscard} /></div>;
+  if (pending) return <div className="scroll-area h-full overflow-y-auto"><HikeSummary hike={pending} mountains={mountains} lang={lang} t={t} onSave={onSave} onDiscard={onDiscard} onView3d={onView3d} /></div>;
 
   const fix = live.fix;
   const me = fix ? { lat: fix.lat, lon: fix.lon } : null;

@@ -18,7 +18,7 @@ function Total({ icon, label, value }) {
 }
 
 /** "Me": totals, badges, recorded hikes, peaks climbed and saved peaks. Everything stays on the device. */
-export default function ProfileView({ hikes, bagged, mountains, favoritesCount, onDeleteHike, onOpenPeak, onShowSaved, lang, t }) {
+export default function ProfileView({ hikes, bagged, mountains, favoritesCount, onDeleteHike, onOpenPeak, onShowSaved, onView3d, lang, t }) {
   const [open, setOpen] = useState(null);
   const byId = useMemo(() => new Map(mountains.map((m) => [String(m.id), m])), [mountains]);
   const totals = useMemo(() => hikes.reduce((a, h) => ({ d: a.d + (h.distance || 0), up: a.up + (h.gain || 0), s: a.s + (h.duration || 0) }), { d: 0, up: 0, s: 0 }), [hikes]);
@@ -93,7 +93,7 @@ export default function ProfileView({ hikes, bagged, mountains, favoritesCount, 
                 </button>
                 {open === h.id && (
                   <div className="px-3 pb-3">
-                    <HikeDetail hike={h} lang={lang} t={t} mountains={mountains}>
+                    <HikeDetail hike={h} lang={lang} t={t} mountains={mountains} onView3d={onView3d}>
                       <button onClick={() => { if (window.confirm(t('meDeleteConfirm'))) { onDeleteHike(h.id); setOpen(null); } }} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-full text-[13px] font-semibold text-[var(--rust)]"><Trash2 className="h-4 w-4" />{t('meDelete')}</button>
                     </HikeDetail>
                   </div>

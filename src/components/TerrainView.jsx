@@ -8,75 +8,7 @@ import { mountainMarkerSvg } from '../lib/iconmcp';
 
 maplibregl.setWorkerUrl(maplibreWorkerUrl);
 
-const DEM_TILES = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
-const SATELLITE_TILES = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
-const TOPO_TILES = [
-  'https://a.tile.openstreetmap.org/{z}/{x}/{y}.png',
-  'https://b.tile.openstreetmap.org/{z}/{x}/{y}.png',
-  'https://c.tile.openstreetmap.org/{z}/{x}/{y}.png',
-];
-
-const TERRAIN_STYLE = {
-  version: 8,
-  sources: {
-    satellite: {
-      type: 'raster',
-      tiles: [SATELLITE_TILES],
-      tileSize: 256,
-      maxzoom: 19,
-      attribution: 'Imagery &copy; Esri',
-    },
-    topo: {
-      type: 'raster',
-      tiles: TOPO_TILES,
-      tileSize: 256,
-      maxzoom: 19,
-      attribution: '&copy; OpenStreetMap contributors',
-    },
-    dem: {
-      type: 'raster-dem',
-      tiles: [DEM_TILES],
-      tileSize: 256,
-      encoding: 'terrarium',
-      maxzoom: 14,
-      attribution: 'Terrain &copy; Mapzen / AWS Terrarium',
-    },
-    hillshadeDem: {
-      type: 'raster-dem',
-      tiles: [DEM_TILES],
-      tileSize: 256,
-      encoding: 'terrarium',
-      maxzoom: 14,
-    },
-  },
-  layers: [
-    { id: 'satellite', type: 'raster', source: 'satellite', layout: { visibility: 'visible' } },
-    { id: 'topo', type: 'raster', source: 'topo', layout: { visibility: 'none' } },
-    {
-      id: 'hillshade',
-      type: 'hillshade',
-      source: 'hillshadeDem',
-      layout: { visibility: 'visible' },
-      paint: {
-        'hillshade-exaggeration': 0.32,
-        'hillshade-shadow-color': '#3a2f22',
-        'hillshade-highlight-color': '#fff6e5',
-      },
-    },
-  ],
-};
-
-const SKY = {
-  light: {
-    'sky-color': '#6fa8e3', 'sky-horizon-blend': 0.55, 'horizon-color': '#dbe7f2',
-    'horizon-fog-blend': 0.7, 'fog-color': '#d3e0ec', 'fog-ground-blend': 0.4, 'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 11, 0.6, 14, 0],
-  },
-  dark: {
-    'sky-color': '#0b1433', 'sky-horizon-blend': 0.6, 'horizon-color': '#243562',
-    'horizon-fog-blend': 0.7, 'fog-color': '#15214a', 'fog-ground-blend': 0.4, 'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 11, 0.6, 14, 0],
-  },
-};
-const EXAGGERATION = 1.35;
+import { TERRAIN_STYLE, SKY, EXAGGERATION } from '../lib/terrainStyle';
 
 function cssColor(variable, fallback) {
   const name = variable.startsWith('var(') ? variable.slice(4, -1) : variable;
