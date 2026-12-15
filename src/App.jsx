@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, useEffect, useMemo, useCallback } from 'react';
+import { lazy, Suspense, useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { I18N } from './lib/i18n';
 import { useLocalStorage } from './hooks/useLocalStorage';
 import { elevationOf, haversine } from './lib/utils';
@@ -13,6 +13,8 @@ import Onboarding from './components/Onboarding';
 import SavedView from './components/SavedView';
 import { answer as guideAnswer } from './lib/guide';
 import { copyText } from './lib/utils';
+import { readRouteFile, ROUTE_ACCEPT } from './lib/routeImport';
+import { simplify, trackDistance } from './lib/hiking';
 
 const TerrainView = lazy(() => import('./components/TerrainView'));
 const SummitView = lazy(() => import('./components/SummitView'));
@@ -71,6 +73,9 @@ export default function App() {
   const [onboarded, setOnboarded] = useLocalStorage('mountkh_onboarded_v1', false);
   const [chat, setChat] = useState([]); // guide conversation, kept for the session only
   const [guideBusy, setGuideBusy] = useState(false);
+  const [routes, setRoutes] = useLocalStorage('mountkh_routes_v1', []); // imported route files
+  const [dropActive, setDropActive] = useState(false);
+  const routeInputRef = useRef(null);
   const [routeSpec, setRouteSpec] = useState(null); // 3D trail view: { kind: 'trail', peak } | { kind: 'hike', hike }
   const rec = useHikeRecorder();
 
@@ -192,6 +197,55 @@ export default function App() {
       peakId: res.peak?.id ?? null,
     }]);
   }, [mountainsRaw, myPos, locate]);
+
+  // ---- route files (GPX, KML, GeoJSON, TCX): parsed on the device, opened in the 3D trail view ----
+  const saveRoute = useCallback((r) => {
+    setRoutes((prev) => [{
+      id: r.id, name: r.name, format: r.format, startedAt: r.startedAt, duration: r.duration,
+      waypoints: r.waypoints, points: simplify(r.points, 1500), distance: trackDistance(r.points), savedAt: Date.now(),
+    }, ...prev.filter((x) => x.id !== r.id)]);
+    setToast(t('routeSaved'));
+  }, [setRoutes, t]);
+
+  const importRouteFile = useCallback(async (file) => {
+    try {
+      const r = await readRouteFile(file);
+      const route = { id: `r${Date.now()}`, ...r };
+      setDetailOpen(false);
+      setRouteSpec({ kind: 'file', route, onSave: () => saveRoute(route) });
+    } catch (e) {
+      setToast(t(`importErr_${e?.code || 'invalid'}`));
+    }
+  }, [saveRoute, t]);
+
+  const openRoutePicker = useCallback(() => routeInputRef.current?.click(), []);
+
+  // drop a route file anywhere on the app (desktop)
+  useEffect(() => {
+    let depth = 0;
+    const hasFiles = (e) => Array.from(e.dataTransfer?.types || []).includes('Files');
+    const enter = (e) => { if (!hasFiles(e)) return; depth++; setDropActive(true); };
+    const over = (e) => { if (hasFiles(e)) e.preventDefault(); };
+    const leave = (e) => { if (!hasFiles(e)) return; depth = Math.max(0, depth - 1); if (!depth) setDropActive(false); };
+    const drop = (e) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault(); depth = 0; setDropActive(false);
+      const f = e.dataTransfer.files?.[0];
+      if (f) importRouteFile(f);
+    };
+    window.addEventListener('dragenter', enter); window.addEventListener('dragover', over);
+    window.addEventListener('dragleave', leave); window.addEventListener('drop', drop);
+    return () => { window.removeEventListener('dragenter', enter); window.removeEventListener('dragover', over); window.removeEventListener('dragleave', leave); window.removeEventListener('drop', drop); };
+  }, [importRouteFile]);
+
+  // "Open with MountKH" for .gpx/.kml/.geojson/.tcx when installed (manifest file_handlers)
+  useEffect(() => {
+    if (!('launchQueue' in window)) return;
+    window.launchQueue.setConsumer(async (params) => {
+      const handle = params?.files?.[0];
+      if (handle) importRouteFile(await handle.getFile());
+    });
+  }, [importRouteFile]);
 
   const sharePeak = useCallback(async (mt) => {
     const url = `${location.origin}${location.pathname}#m/${mt.id}`;
@@ -393,6 +447,9 @@ export default function App() {
               onOpenPeak={showDetail}
               onShowSaved={() => { setActiveTab('favorites'); setView('list'); }}
               onView3d={(h) => setRouteSpec({ kind: 'hike', hike: h })}
+              routes={routes} onImport={openRoutePicker}
+              onOpenRoute={(r) => setRouteSpec({ kind: 'file', route: r, saved: true })}
+              onDeleteRoute={(id) => setRoutes((prev) => prev.filter((r) => r.id !== id))}
               lang={lang} t={t}
             />
           </Suspense>
@@ -467,6 +524,16 @@ export default function App() {
             <RouteView spec={routeSpec} onClose={() => setRouteSpec(null)} lang={lang} t={t} />
           </ErrorBoundary>
         </Suspense>
+      )}
+
+      <input
+        ref={routeInputRef} type="file" accept={ROUTE_ACCEPT} className="hidden" tabIndex={-1} aria-hidden="true"
+        onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) importRouteFile(f); }}
+      />
+      {dropActive && (
+        <div className="pointer-events-none fixed inset-3 z-[1300] grid place-items-center rounded-[32px] border-2 border-dashed border-white/80 bg-[#0c0c0d]/70 text-white backdrop-blur-sm">
+          <p className="max-w-xs text-center text-[17px] font-semibold">{t('dropRoute')}</p>
+        </div>
       )}
 
       <Toast message={toast} onHide={() => setToast('')} />

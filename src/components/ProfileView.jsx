@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Footprints, Mountain, Route as RouteIcon, TrendingUp, Heart, ChevronRight, Trash2, Award, Check } from 'lucide-react';
+import { Footprints, Mountain, Route as RouteIcon, TrendingUp, Heart, ChevronRight, Trash2, Award, Check, Upload, Spline } from 'lucide-react';
 import RouteThumb from './RouteThumb';
 import { HikeDetail } from './HikeSummary';
 import { formatDuration, formatKm } from '../lib/hiking';
@@ -18,7 +18,7 @@ function Total({ icon, label, value }) {
 }
 
 /** "Me": totals, badges, recorded hikes, peaks climbed and saved peaks. Everything stays on the device. */
-export default function ProfileView({ hikes, bagged, mountains, favoritesCount, onDeleteHike, onOpenPeak, onShowSaved, onView3d, lang, t }) {
+export default function ProfileView({ hikes, bagged, mountains, favoritesCount, onDeleteHike, onOpenPeak, onShowSaved, onView3d, routes = [], onImport, onOpenRoute, onDeleteRoute, lang, t }) {
   const [open, setOpen] = useState(null);
   const byId = useMemo(() => new Map(mountains.map((m) => [String(m.id), m])), [mountains]);
   const totals = useMemo(() => hikes.reduce((a, h) => ({ d: a.d + (h.distance || 0), up: a.up + (h.gain || 0), s: a.s + (h.duration || 0) }), { d: 0, up: 0, s: 0 }), [hikes]);
@@ -71,6 +71,37 @@ export default function ProfileView({ hikes, bagged, mountains, favoritesCount, 
             </li>
           ))}
         </ul>
+
+        {onImport && (
+          <button onClick={onImport} className="mt-7 flex w-full items-center gap-3 rounded-[24px] border border-dashed border-[var(--rule-strong)] bg-[var(--card)] p-4 text-left active:scale-[0.99]">
+            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-[#0c0c0d] text-white dark:bg-white dark:text-[#0c0c0d]"><Upload className="h-5 w-5" /></span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[15px] font-bold">{t('importRoute')}</span>
+              <span className="mt-0.5 block text-[12px] leading-snug text-[var(--muted)]">{t('importHint')}</span>
+            </span>
+          </button>
+        )}
+
+        {routes.length > 0 && (
+          <>
+            <h2 className="mb-2 mt-7 text-[12px] font-bold uppercase tracking-[0.12em] text-[var(--muted)]">{t('importedRoutes')}</h2>
+            <ul className="space-y-2">
+              {routes.map((r) => (
+                <li key={r.id} className="flex items-center gap-3 rounded-[24px] bg-[var(--card)] p-3 shadow-[var(--shadow-soft)]">
+                  <button onClick={() => onOpenRoute(r)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+                    <RouteThumb points={r.points} size={56} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[15px] font-bold">{r.name}</span>
+                      <span className="block text-[12px] tabular-nums text-[var(--muted)]">{formatKm(r.distance)} · {String(r.format || '').toUpperCase()}{r.startedAt ? ` · ${dateFmt(r.startedAt, lang)}` : ''}</span>
+                    </span>
+                    <Spline className="h-5 w-5 shrink-0 text-[var(--muted)]" aria-hidden="true" />
+                  </button>
+                  <button onClick={() => { if (window.confirm(t('routeDeleteConfirm'))) onDeleteRoute(r.id); }} className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-[var(--rust)]" aria-label={t('meDelete')}><Trash2 className="h-4 w-4" /></button>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
 
         <h2 className="mb-2 mt-7 text-[12px] font-bold uppercase tracking-[0.12em] text-[var(--muted)]">{t('meMyHikes')}</h2>
         {hikes.length === 0 ? (
