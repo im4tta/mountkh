@@ -703,6 +703,16 @@ html[lang="km"] [class*="tracking-"] { letter-spacing: 0 !important; }
 .wp-pin .wp-ic, .wp-chip.wp-pin { background: #f4f1ea; color: #0b0f0c; border-radius: 999px; border-color: #0b0f0c; }
 .wp-pin .wp-label { background: #f4f1ea; color: #0b0f0c; }
 .wp-hazard .wp-label { background: #b8372d; } .wp-water .wp-label { background: #2558c4; } .wp-go .wp-label { background: #24804f; }
+/* flyover: the moving hiker on the 3D trail */
+.fly-hiker { position: relative; width: 22px; height: 22px; pointer-events: none; }
+.fly-hiker i { position: absolute; inset: 0; border-radius: 999px; background: #fff; border: 5px solid #2f9e6a; box-shadow: 0 0 0 2px rgba(11, 15, 12, 0.5), 0 8px 18px rgba(0, 0, 0, 0.5); }
+.fly-hiker b { position: absolute; inset: -9px; border-radius: 999px; border: 2px solid rgba(255, 255, 255, 0.85); animation: fly-pulse 1.6s cubic-bezier(0.2, 0.7, 0.3, 1) infinite; }
+@keyframes fly-pulse { from { transform: scale(0.45); opacity: 0.9; } to { transform: scale(1.35); opacity: 0; } }
+.is-flying .wp { pointer-events: none; }
+.is-flying .wp-label { opacity: 0.85; }
+.fly-hud { animation: fly-hud-in 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes fly-hud-in { from { transform: translateY(18px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .fly-hiker b, .fly-hud { animation: none; } }
 .wordmark { font-family: "DM Serif Display", "Noto Serif Khmer", Georgia, serif; letter-spacing: -0.01em; }
 /* Discover card: the bottom panel is cut around the round menu button */
 .notch-panel {

@@ -62,6 +62,11 @@ export const SKY = {
     'sky-color': '#6fa8e3', 'sky-horizon-blend': 0.55, 'horizon-color': '#dbe7f2',
     'horizon-fog-blend': 0.7, 'fog-color': '#d3e0ec', 'fog-ground-blend': 0.4, 'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 11, 0.6, 14, 0],
   },
+  // warm tropical daylight haze for the 3D trail and flyover
+  day: {
+    'sky-color': '#6f9fd8', 'sky-horizon-blend': 0.6, 'horizon-color': '#e9dcc6',
+    'horizon-fog-blend': 0.75, 'fog-color': '#d6dde3', 'fog-ground-blend': 0.55, 'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 11, 0.7, 15, 0.15],
+  },
   dark: {
     'sky-color': '#0b1433', 'sky-horizon-blend': 0.6, 'horizon-color': '#243562',
     'horizon-fog-blend': 0.7, 'fog-color': '#15214a', 'fog-ground-blend': 0.4, 'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 11, 0.6, 14, 0],
