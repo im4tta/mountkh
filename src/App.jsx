@@ -13,7 +13,7 @@ import Onboarding from './components/Onboarding';
 import SavedView from './components/SavedView';
 import { answer as guideAnswer } from './lib/guide';
 import { copyText } from './lib/utils';
-import { readRouteFile, ROUTE_ACCEPT } from './lib/routeImport';
+import { readRouteFile } from './lib/routeImport';
 import { simplify, trackDistance } from './lib/hiking';
 
 const TerrainView = lazy(() => import('./components/TerrainView'));
@@ -527,7 +527,7 @@ export default function App() {
       )}
 
       <input
-        ref={routeInputRef} type="file" accept={ROUTE_ACCEPT} className="hidden" tabIndex={-1} aria-hidden="true"
+        ref={routeInputRef} type="file" className="hidden" tabIndex={-1} aria-hidden="true"
         onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) importRouteFile(f); }}
       />
       {dropActive && (

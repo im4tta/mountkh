@@ -59,6 +59,9 @@
         ],
         "application/vnd.garmin.tcx+xml": [
           ".tcx"
+        ],
+        "application/vnd.google-earth.kmz": [
+          ".kmz"
         ]
       }
     }
